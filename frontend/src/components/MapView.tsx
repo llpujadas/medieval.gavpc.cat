@@ -26,10 +26,11 @@ export const BASE_LAYERS = {
     maxNativeZoom: 19,
   },
   dark: {
+    // OSM enfosquit per CSS (CARTO ara demana clau d'API)
     name: 'Fosc',
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    maxNativeZoom: 20,
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    maxNativeZoom: 19,
   },
 } as const
 export type BaseLayerKey = keyof typeof BASE_LAYERS
@@ -51,7 +52,9 @@ interface Props {
   selectedId: number | null
   onSelect: (id: number | null) => void
   focus: { target: Focus; nonce: number } | null
-  trail: [number, number][]
+  trails: Record<number, [number, number][]>
+  trailIds: number[]
+  onToggleTrail: (id: number) => void
 }
 
 const NO_UNIT_COLOR = '#94a3b8'
@@ -77,7 +80,7 @@ function makeIcon(p: MapPerson, selected: boolean, labels: boolean): L.DivIcon {
   })
 }
 
-function PersonMarker({ p, selected, labels, now, onSelect, peers }: { p: MapPerson; selected: boolean; labels: boolean; now: number; onSelect: (id: number) => void; peers: MapPerson[] }) {
+function PersonMarker({ p, selected, labels, now, onSelect, peers, trailOn, onToggleTrail }: { p: MapPerson; selected: boolean; labels: boolean; now: number; onSelect: (id: number) => void; peers: MapPerson[]; trailOn: boolean; onToggleTrail: (id: number) => void }) {
   const last = p.user.last!
   const label = p.unit?.callsign ?? ''
   const icon = useMemo(
@@ -120,6 +123,9 @@ function PersonMarker({ p, selected, labels, now, onSelect, peers }: { p: MapPer
               ))}
             </tbody>
           </table>
+          <label className="check pop-trail">
+            <input type="checkbox" checked={trailOn} onChange={() => onToggleTrail(p.user.id)} /> Mostrar recorregut
+          </label>
           {p.user.phone && <a className="btn btn-small btn-primary pop-call" href={`tel:${p.user.phone}`}>Trucar {p.user.phone}</a>}
           <div className="pop-coords">{last.lat.toFixed(5)}, {last.lon.toFixed(5)}</div>
         </div>
@@ -176,7 +182,7 @@ function DeselectOnMapClick({ onSelect }: { onSelect: (id: number | null) => voi
   return null
 }
 
-export function MapView({ config, people, now, layer, labels, selectedId, onSelect, focus, trail }: Props) {
+export function MapView({ config, people, now, layer, labels, selectedId, onSelect, focus, trails, trailIds, onToggleTrail }: Props) {
   const base = BASE_LAYERS[layer]
   const located = people.filter((p) => p.user.last)
 
@@ -212,7 +218,7 @@ export function MapView({ config, people, now, layer, labels, selectedId, onSele
 
   return (
     <MapContainer center={[config.map.lat, config.map.lon]} zoom={config.map.zoom} maxZoom={20} className="map" zoomControl preferCanvas={false}>
-      <TileLayer key={layer} url={base.url} attribution={base.attribution} maxNativeZoom={base.maxNativeZoom} maxZoom={20} />
+      <TileLayer key={layer} url={base.url} attribution={base.attribution} maxNativeZoom={base.maxNativeZoom} maxZoom={20} className={layer === 'dark' ? 'tiles-dark' : ''} />
       <ResizeWatcher />
       <DeselectOnMapClick onSelect={onSelect} />
       <FocusController focus={focus} people={people} config={config} />
@@ -221,7 +227,13 @@ export function MapView({ config, people, now, layer, labels, selectedId, onSele
         <Polyline key={l.key} positions={l.pts} pathOptions={{ color: l.far ? '#ef4444' : l.color, weight: l.far ? 3 : 2, dashArray: '6 6', opacity: 0.8 }} />
       ))}
 
-      {trail.length > 1 && <Polyline positions={trail} pathOptions={{ color: selected?.unit?.color || '#f97316', weight: 4, opacity: 0.7 }} />}
+      {trailIds.map((id) => {
+        const pts = trails[id] || []
+        const p = located.find((x) => x.user.id === id)
+        const line: [number, number][] = p?.user.last ? [...pts, [p.user.last.lat, p.user.last.lon]] : pts
+        if (line.length < 2) return null
+        return <Polyline key={`trail-${id}`} positions={line} pathOptions={{ color: p?.unit?.color || '#f97316', weight: 4, opacity: 0.75 }} />
+      })}
 
       {selected?.user.last?.accuracy != null && selected.user.last.accuracy > 0 && (
         <Circle center={[selected.user.last.lat, selected.user.last.lon]} radius={selected.user.last.accuracy} pathOptions={{ color: '#38bdf8', weight: 1, fillOpacity: 0.12 }} />
@@ -235,6 +247,8 @@ export function MapView({ config, people, now, layer, labels, selectedId, onSele
           labels={labels}
           selected={p.user.id === selectedId}
           onSelect={onSelect}
+          trailOn={trailIds.includes(p.user.id)}
+          onToggleTrail={onToggleTrail}
           peers={p.unit ? located.filter((q) => q.unit?.id === p.unit!.id && q.user.id !== p.user.id) : []}
         />
       ))}

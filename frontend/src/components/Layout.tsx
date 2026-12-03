@@ -24,7 +24,6 @@ export function Layout({ children, right }: { children: ReactNode; right?: React
           <NavLink to="/sala">Mapa</NavLink>
           <NavLink to="/admin/unitats">Unitats</NavLink>
           {isAdmin && <NavLink to="/admin/usuaris">Usuaris</NavLink>}
-          <NavLink to="/app">App mòbil</NavLink>
         </nav>
         <div className="topbar-right">
           {right}
@@ -81,8 +80,8 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
       ) : (
         <form className="form" onSubmit={submit}>
           <label>Contrasenya actual<input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} required autoComplete="current-password" /></label>
-          <label>Nova contrasenya<input type="password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={6} autoComplete="new-password" /></label>
-          <label>Repeteix la nova contrasenya<input type="password" value={repeat} onChange={(e) => setRepeat(e.target.value)} required minLength={6} autoComplete="new-password" /></label>
+          <label>Nova contrasenya<input type="password" value={next} onChange={(e) => setNext(e.target.value)} required autoComplete="new-password" /></label>
+          <label>Repeteix la nova contrasenya<input type="password" value={repeat} onChange={(e) => setRepeat(e.target.value)} required autoComplete="new-password" /></label>
           {error && <div className="error">{error}</div>}
           <button className="btn btn-primary" disabled={busy}>Desar</button>
         </form>

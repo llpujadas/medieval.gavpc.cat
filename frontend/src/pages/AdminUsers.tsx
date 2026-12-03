@@ -3,6 +3,7 @@ import { api } from '../api'
 import { useAuth } from '../auth'
 import { Layout } from '../components/Layout'
 import { Modal } from '../components/Modal'
+import { TrackerSetup } from '../components/TrackerSetup'
 import { ROLES } from '../constants'
 import type { AdminUser, Role, Unit } from '../types'
 import { normalize } from '../utils'
@@ -62,7 +63,6 @@ export default function AdminUsers() {
                 <th>Usuari</th>
                 <th>Rol</th>
                 <th>Unitat</th>
-                <th>Telèfon</th>
                 <th>Estat</th>
                 <th />
               </tr>
@@ -76,7 +76,6 @@ export default function AdminUsers() {
                     <td className="mono">{u.username}</td>
                     <td>{ROLES[u.role]}</td>
                     <td>{unit ? <span className="unit-chip" style={{ ['--c' as string]: unit.color }}>{unit.callsign}</span> : <span className="muted">—</span>}</td>
-                    <td>{u.phone || <span className="muted">—</span>}</td>
                     <td>
                       {!u.is_active ? <span className="muted">Desactivat</span> : u.on_duty ? <span className="ok-text">En servei</span> : <span className="muted">Fora de servei</span>}
                     </td>
@@ -88,7 +87,7 @@ export default function AdminUsers() {
                 )
               })}
               {filtered.length === 0 && (
-                <tr><td colSpan={7} className="empty">Cap usuari</td></tr>
+                <tr><td colSpan={6} className="empty">Cap usuari</td></tr>
               )}
             </tbody>
           </table>
@@ -97,7 +96,6 @@ export default function AdminUsers() {
       {editing && (
         <UserModal
           user={editing === 'new' ? null : editing}
-          units={units}
           isSelf={editing !== 'new' && editing.id === me?.id}
           onClose={() => setEditing(null)}
           onSaved={() => {
@@ -114,14 +112,11 @@ export default function AdminUsers() {
   )
 }
 
-function UserModal({ user, units, isSelf, onClose, onSaved, onTokenChanged }: { user: AdminUser | null; units: Unit[]; isSelf: boolean; onClose: () => void; onSaved: () => void; onTokenChanged: (u: AdminUser) => void }) {
+function UserModal({ user, isSelf, onClose, onSaved, onTokenChanged }: { user: AdminUser | null; isSelf: boolean; onClose: () => void; onSaved: () => void; onTokenChanged: (u: AdminUser) => void }) {
   const [form, setForm] = useState({
     username: user?.username || '',
     full_name: user?.full_name || '',
-    phone: user?.phone || '',
     role: (user?.role || 'volunteer') as Role,
-    unit_id: user?.unit_id ?? null,
-    is_unit_leader: user?.is_unit_leader || false,
     is_active: user?.is_active ?? true,
     password: '',
   })
@@ -133,7 +128,7 @@ function UserModal({ user, units, isSelf, onClose, onSaved, onTokenChanged }: { 
     e.preventDefault()
     setError('')
     setBusy(true)
-    const body: Record<string, unknown> = { ...form, phone: form.phone || null }
+    const body: Record<string, unknown> = { ...form }
     if (!form.password) delete body.password
     try {
       if (user) await api(`/users/${user.id}`, { method: 'PATCH', body })
@@ -169,7 +164,6 @@ function UserModal({ user, units, isSelf, onClose, onSaved, onTokenChanged }: { 
       <form id="user-form" className="form grid2" onSubmit={submit}>
         <label>Nom complet<input value={form.full_name} onChange={(e) => set('full_name', e.target.value)} required /></label>
         <label>Usuari (login)<input value={form.username} onChange={(e) => set('username', e.target.value)} required pattern="[A-Za-z0-9._@\-]+" autoCapitalize="none" /></label>
-        <label>Telèfon<input type="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} /></label>
         <label>
           Rol
           <select value={form.role} onChange={(e) => set('role', e.target.value as Role)} disabled={isSelf}>
@@ -177,29 +171,19 @@ function UserModal({ user, units, isSelf, onClose, onSaved, onTokenChanged }: { 
           </select>
         </label>
         <label>
-          Unitat
-          <select value={form.unit_id ?? ''} onChange={(e) => set('unit_id', e.target.value ? Number(e.target.value) : null)}>
-            <option value="">— Sense unitat —</option>
-            {units.map((u) => <option key={u.id} value={u.id}>{u.callsign}{u.name ? ` · ${u.name}` : ''}</option>)}
-          </select>
-        </label>
-        <label>
           {user ? 'Nova contrasenya (deixa-ho buit per no canviar-la)' : 'Contrasenya'}
-          <input type="password" value={form.password} onChange={(e) => set('password', e.target.value)} required={!user} minLength={6} autoComplete="new-password" />
+          <input type="password" value={form.password} onChange={(e) => set('password', e.target.value)} required={!user} autoComplete="new-password" />
         </label>
-        <label className="check"><input type="checkbox" checked={form.is_unit_leader} disabled={!form.unit_id} onChange={(e) => set('is_unit_leader', e.target.checked)} /> Cap d'unitat</label>
         <label className="check"><input type="checkbox" checked={form.is_active} disabled={isSelf} onChange={(e) => set('is_active', e.target.checked)} /> Usuari actiu</label>
         {error && <div className="error span2">{error}</div>}
       </form>
       {user && (
         <div className="tracker-box">
-          <div className="tracker-title">Seguiment amb app externa (Traccar Client / OwnTracks)</div>
-          <div className="row">
-            <code className="mono token">{user.tracker_token}</code>
-            <button className="btn btn-small" type="button" onClick={() => navigator.clipboard?.writeText(user.tracker_token)}>Copiar</button>
-            <button className="btn btn-small btn-danger" type="button" onClick={regenerate}>Regenerar</button>
+          <div className="row tracker-head">
+            <div className="tracker-title">Configurar el mòbil de {user.full_name} (Traccar Client / OwnTracks)</div>
+            <button className="btn btn-small btn-danger" type="button" onClick={regenerate} title="Invalida la configuració actual del mòbil">Regenerar token</button>
           </div>
-          <small className="muted">L'usuari també veu aquestes dades a l'App mòbil, a l'apartat «Enviar amb el mòbil bloquejat».</small>
+          <TrackerSetup token={user.tracker_token} username={user.username} fullName={user.full_name} />
         </div>
       )}
     </Modal>

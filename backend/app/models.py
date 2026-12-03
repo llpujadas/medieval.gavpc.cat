@@ -71,7 +71,7 @@ class User(Base):
 
 class Position(Base):
     __tablename__ = "positions"
-    __table_args__ = (Index("ix_positions_user_time", "user_id", "recorded_at"),)
+    __table_args__ = (Index("ux_positions_user_time", "user_id", "recorded_at", unique=True),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))

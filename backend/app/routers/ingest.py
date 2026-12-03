@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_db
 from ..models import User
-from ..services import InvalidPosition, record_position
+from ..services import InvalidPosition, record_heartbeat, record_position
 
 router = APIRouter(prefix="/ingest", tags=["ingest"])
 log = logging.getLogger("ingest")
@@ -85,7 +85,7 @@ async def osmand(request: Request, db: AsyncSession = Depends(get_db)):
             try:
                 body_json = await request.json()
             except ValueError:
-                raise HTTPException(status.HTTP_400_BAD_REQUEST, "JSON no vàlid")
+                body_json = None
         elif "form" in ctype:
             form = await request.form()
             params.update({k: v for k, v in form.items() if isinstance(v, str)})
@@ -112,11 +112,19 @@ async def osmand(request: Request, db: AsyncSession = Depends(get_db)):
                 log.warning("Posició Traccar descartada (%s): %s", user.username, e)
         return Response(status_code=200)
 
+    if isinstance(body_json, dict):
+        # JSON pla (lat/lon al primer nivell)
+        params.update({k: v for k, v in body_json.items() if not isinstance(v, (dict, list))})
+
     # Format clàssic OsmAnd (paràmetres)
-    user = await _user_by_token(db, params.get("id") or params.get("deviceid"))
-    lat, lon = _float(params.get("lat")), _float(params.get("lon"))
+    user = await _user_by_token(db, params.get("id") or params.get("deviceid") or params.get("device_id"))
+    lat = _float(params.get("lat") if params.get("lat") is not None else params.get("latitude"))
+    lon = _float(params.get("lon") if params.get("lon") is not None else params.get("longitude"))
     if lat is None or lon is None:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Falten lat/lon")
+        # Batec de Traccar Client (sense GPS). Cal respondre 200: si no, l'app reintenta
+        # indefinidament aquest element i bloqueja tota la cua de posicions posteriors.
+        await record_heartbeat(db, user, at=_parse_ts(params.get("timestamp")), battery=_battery_pct(params.get("batt")), source="traccar")
+        return Response(status_code=200)
     speed_knots = _float(params.get("speed"))
     try:
         await record_position(
@@ -129,7 +137,8 @@ async def osmand(request: Request, db: AsyncSession = Depends(get_db)):
             recorded_at=_parse_ts(params.get("timestamp")),
         )
     except InvalidPosition as e:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e))
+        # Mai retornar error per dades dolentes: bloquejaria la cua del mòbil
+        log.warning("Posició Traccar descartada (%s): %s", user.username, e)
     return Response(status_code=200)
 
 
@@ -151,7 +160,8 @@ async def owntracks(request: Request, db: AsyncSession = Depends(get_db)):
     try:
         payload = await request.json()
     except ValueError:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "JSON no vàlid")
+        log.warning("OwnTracks: JSON no vàlid (%s)", user.username)
+        return []
 
     if isinstance(payload, dict) and payload.get("_type") == "location":
         lat, lon = _float(payload.get("lat")), _float(payload.get("lon"))

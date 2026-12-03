@@ -29,7 +29,8 @@ export default function Sala() {
   const [labels, setLabels] = usePersistentState('pc_labels', true)
   const [layer, setLayer] = usePersistentState<BaseLayerKey>('pc_layer', 'icgc_topo')
   const [panelOpen, setPanelOpen] = useState(true)
-  const [trail, setTrail] = useState<[number, number][]>([])
+  const [trailIds, setTrailIds] = useState<number[]>([])
+  const [trails, setTrails] = useState<Record<number, [number, number][]>>({})
   const [trailMinutes, setTrailMinutes] = usePersistentState('pc_trail_min', 30)
   const [error, setError] = useState('')
 
@@ -85,24 +86,35 @@ export default function Sala() {
     intervening: units.filter((u) => u.status === 'intervenint').length,
   }
 
-  // Recorregut de la persona seleccionada
+  // Recorreguts marcats (es refresquen cada 20 s)
+  const trailKey = trailIds.join(',')
   useEffect(() => {
-    if (selectedId == null) {
-      setTrail([])
+    if (trailIds.length === 0) {
+      setTrails({})
       return
     }
     let cancelled = false
-    const load = () =>
-      api<{ lat: number; lon: number }[]>(`/live/trail/${selectedId}?minutes=${trailMinutes}`)
-        .then((pts) => !cancelled && setTrail(pts.map((p) => [p.lat, p.lon])))
-        .catch(() => {})
+    const load = async () => {
+      const entries = await Promise.all(
+        trailIds.map((id) =>
+          api<{ lat: number; lon: number }[]>(`/live/trail/${id}?minutes=${trailMinutes}`)
+            .then((pts) => [id, pts.map((p) => [p.lat, p.lon] as [number, number])] as const)
+            .catch(() => [id, [] as [number, number][]] as const),
+        ),
+      )
+      if (!cancelled) setTrails(Object.fromEntries(entries))
+    }
     load()
     const t = window.setInterval(load, 20000)
     return () => {
       cancelled = true
       window.clearInterval(t)
     }
-  }, [selectedId, trailMinutes])
+  }, [trailKey, trailMinutes]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const toggleTrail = useCallback((id: number) => {
+    setTrailIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
+  }, [])
 
   const selectPerson = useCallback(
     (id: number | null) => {
@@ -179,6 +191,8 @@ export default function Sala() {
                 separationLimit={cfg?.unit_separation_warning_m ?? 150}
                 onFocus={() => doFocus({ kind: 'unit', id: u.id })}
                 onSelect={selectPerson}
+                trailIds={trailIds}
+                onToggleTrail={toggleTrail}
                 onStatus={(s) => setUnitStatus(u, s)}
               />
             ))}
@@ -190,7 +204,7 @@ export default function Sala() {
                     <span className="muted small">{unassigned.length} persones</span>
                   </div>
                 </div>
-                <MemberList members={unassigned} now={now} selectedId={selectedId} onSelect={selectPerson} />
+                <MemberList members={unassigned} now={now} selectedId={selectedId} onSelect={selectPerson} trailIds={trailIds} onToggleTrail={toggleTrail} />
               </div>
             )}
           </div>
@@ -201,7 +215,7 @@ export default function Sala() {
             {panelOpen ? '‹' : '›'}
           </button>
           {cfg ? (
-            <MapView config={cfg} people={people} now={now} layer={layer} labels={labels} selectedId={selectedId} onSelect={selectPerson} focus={focus} trail={trail} />
+            <MapView config={cfg} people={people} now={now} layer={layer} labels={labels} selectedId={selectedId} onSelect={selectPerson} focus={focus} trails={trails} trailIds={trailIds} onToggleTrail={toggleTrail} />
           ) : (
             <div className="map map-loading">Connectant amb el servidor…</div>
           )}
@@ -215,12 +229,15 @@ export default function Sala() {
             <label className="check check-chip">
               <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Etiquetes
             </label>
-            {selectedId != null && (
-              <select value={trailMinutes} onChange={(e) => setTrailMinutes(Number(e.target.value))} aria-label="Recorregut">
-                {[10, 30, 60, 180, 720].map((m) => (
-                  <option key={m} value={m}>Recorregut {m < 60 ? `${m} min` : `${m / 60} h`}</option>
-                ))}
-              </select>
+            {trailIds.length > 0 && (
+              <>
+                <select value={trailMinutes} onChange={(e) => setTrailMinutes(Number(e.target.value))} aria-label="Durada del recorregut">
+                  {[10, 30, 60, 180, 720].map((m) => (
+                    <option key={m} value={m}>Recorregut {m < 60 ? `${m} min` : `${m / 60} h`}</option>
+                  ))}
+                </select>
+                <button className="btn btn-small" onClick={() => setTrailIds([])}>Amagar recorreguts ({trailIds.length})</button>
+              </>
             )}
           </div>
           <div className="legend">
@@ -254,6 +271,8 @@ function UnitCard(props: {
   separationLimit: number
   onFocus: () => void
   onSelect: (id: number) => void
+  trailIds: number[]
+  onToggleTrail: (id: number) => void
   onStatus: (s: UnitStatus) => void
 }) {
   const { unit, members, now, separationLimit } = props
@@ -293,17 +312,17 @@ function UnitCard(props: {
       {members.length === 0 ? (
         <div className="muted small pad">Sense membres en servei</div>
       ) : (
-        <MemberList members={members} now={now} selectedId={props.selectedId} onSelect={props.onSelect} />
+        <MemberList members={members} now={now} selectedId={props.selectedId} onSelect={props.onSelect} trailIds={props.trailIds} onToggleTrail={props.onToggleTrail} />
       )}
     </div>
   )
 }
 
-function MemberList({ members, now, selectedId, onSelect }: { members: MapPerson[]; now: number; selectedId: number | null; onSelect: (id: number) => void }) {
+function MemberList({ members, now, selectedId, onSelect, trailIds, onToggleTrail }: { members: MapPerson[]; now: number; selectedId: number | null; onSelect: (id: number) => void; trailIds: number[]; onToggleTrail: (id: number) => void }) {
   return (
     <ul className="members">
       {members.map((p) => (
-        <li key={p.user.id}>
+        <li key={p.user.id} className="member-row">
           <button
             className={`member ${selectedId === p.user.id ? 'member-sel' : ''} ${!p.user.on_duty ? 'member-off' : ''}`}
             onClick={() => p.user.last && onSelect(p.user.id)}
@@ -322,6 +341,10 @@ function MemberList({ members, now, selectedId, onSelect }: { members: MapPerson
               )}
             </span>
           </button>
+          <label className={`trail-toggle ${trailIds.includes(p.user.id) ? 'on' : ''}`} title="Mostrar el recorregut al mapa">
+            <input type="checkbox" checked={trailIds.includes(p.user.id)} onChange={() => onToggleTrail(p.user.id)} />
+            Recorregut
+          </label>
         </li>
       ))}
     </ul>

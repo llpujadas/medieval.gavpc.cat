@@ -35,6 +35,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setUnauthorizedHandler(null)
   }, [logout])
 
+  // Renovació de la sessió: mentre l'app estigui oberta, la sessió no caduca mai
+  const hasUser = user !== null
+  useEffect(() => {
+    if (!hasUser) return
+    let last = Date.now()
+    const refresh = async () => {
+      try {
+        const res = await api<{ access_token: string }>('/auth/refresh', { method: 'POST' })
+        setToken(res.access_token)
+        last = Date.now()
+      } catch {
+        /* sense connexió: es reintentarà */
+      }
+    }
+    refresh()
+    const t = window.setInterval(refresh, 20 * 60 * 1000)
+    const onVis = () => {
+      if (document.visibilityState === 'visible' && Date.now() - last > 10 * 60 * 1000) refresh()
+    }
+    document.addEventListener('visibilitychange', onVis)
+    window.addEventListener('online', refresh)
+    return () => {
+      window.clearInterval(t)
+      document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('online', refresh)
+    }
+  }, [hasUser])
+
   const login = useCallback(async (username: string, password: string) => {
     const res = await api<{ access_token: string; user: LiveUser }>('/auth/login', { body: { username, password } })
     setToken(res.access_token)

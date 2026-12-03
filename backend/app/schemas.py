@@ -16,7 +16,7 @@ class LoginIn(BaseModel):
 
 class ChangePasswordIn(BaseModel):
     current_password: str = Field(max_length=72)
-    new_password: str = Field(min_length=6, max_length=72)
+    new_password: str = Field(min_length=1, max_length=72)
 
 
 def _norm_username(v: str) -> str:
@@ -31,7 +31,7 @@ class UserCreate(BaseModel):
     full_name: str = Field(min_length=1, max_length=120)
     phone: str | None = Field(default=None, max_length=32)
     role: Role = "volunteer"
-    password: str = Field(min_length=6, max_length=72)
+    password: str = Field(min_length=1, max_length=72)
     unit_id: int | None = None
     is_unit_leader: bool = False
     is_active: bool = True
@@ -44,7 +44,7 @@ class UserUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=1, max_length=120)
     phone: str | None = Field(default=None, max_length=32)
     role: Role | None = None
-    password: str | None = Field(default=None, min_length=6, max_length=72)
+    password: str | None = Field(default=None, min_length=1, max_length=72)
     unit_id: int | None = None
     is_unit_leader: bool | None = None
     is_active: bool | None = None
@@ -100,3 +100,7 @@ class PositionIn(BaseModel):
     altitude: float | None = None
     battery: float | None = Field(default=None, ge=0, le=100)
     timestamp: float | None = Field(default=None, description="Epoch en mil·lisegons")
+
+
+class PositionBatchIn(BaseModel):
+    positions: list[PositionIn] = Field(min_length=1, max_length=1000)

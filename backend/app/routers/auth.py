@@ -31,6 +31,12 @@ async def login(data: LoginIn, request: Request, db: AsyncSession = Depends(get_
     return {"access_token": create_access_token(user.id, user.role), "token_type": "bearer", "user": live_user(user)}
 
 
+@router.post("/refresh")
+async def refresh(user: User = Depends(get_current_user)):
+    """Renova la sessió (el frontend ho fa periòdicament perquè no caduqui mai en servei)."""
+    return {"access_token": create_access_token(user.id, user.role), "token_type": "bearer", "user": live_user(user)}
+
+
 @router.get("/me")
 async def me(user: User = Depends(get_current_user)):
     return live_user(user)

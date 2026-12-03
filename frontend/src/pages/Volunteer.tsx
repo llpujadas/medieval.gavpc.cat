@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
 import { ChangePasswordModal } from '../components/Layout'
+import { TrackerSetup } from '../components/TrackerSetup'
 import { KINDS, STATUS, STATUS_ORDER } from '../constants'
 import { useNow } from '../hooks'
 import type { MeInfo, UnitStatus } from '../types'
@@ -14,6 +15,7 @@ const HEARTBEAT_MS = 15000
 interface TrackerState {
   fix: GeolocationPosition | null
   lastSentAt: number | null
+  pending: number
   error: string
   wakeLock: boolean
 }
@@ -21,17 +23,56 @@ interface TrackerState {
 type WakeLockSentinelLike = { release: () => Promise<void> }
 type BatteryLike = { level: number; addEventListener: (t: string, f: () => void) => void }
 
+interface QueuedPoint {
+  lat: number
+  lon: number
+  accuracy: number | null
+  speed: number | null
+  heading: number | null
+  altitude: number | null
+  battery: number | null
+  timestamp: number
+}
+
+const QUEUE_KEY = 'pc_pos_queue'
+const QUEUE_MAX = 5000
+const BATCH = 200
+
+function loadQueue(): QueuedPoint[] {
+  try {
+    const raw = localStorage.getItem(QUEUE_KEY)
+    const q = raw ? (JSON.parse(raw) as QueuedPoint[]) : []
+    return Array.isArray(q) ? q : []
+  } catch {
+    return []
+  }
+}
+
+function saveQueue(q: QueuedPoint[]) {
+  try {
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(q))
+  } catch {
+    /* emmagatzematge ple o no disponible: la cua continua en memòria */
+  }
+}
+
 function geoError(err: GeolocationPositionError): string {
   if (err.code === err.PERMISSION_DENIED) return 'Has denegat el permís d\'ubicació. Activa\'l a la configuració del navegador per a aquesta web.'
   if (err.code === err.POSITION_UNAVAILABLE) return 'No es pot obtenir la ubicació (GPS desactivat o sense cobertura).'
   return 'El GPS triga a respondre… continuem intentant-ho.'
 }
 
-/** Envia la posició mentre `active` és cert. */
+/**
+ * Envia la posició mentre `active` és cert.
+ * Totes les posicions passen per una cua persistent (localStorage): si no hi ha cobertura
+ * o el servidor no respon, es guarden i s'envien en lot quan es recupera la connexió.
+ * El servidor és idempotent, de manera que els reenviaments no generen duplicats.
+ */
 function useTracker(active: boolean): TrackerState {
-  const [state, setState] = useState<TrackerState>({ fix: null, lastSentAt: null, error: '', wakeLock: false })
+  const [state, setState] = useState<TrackerState>(() => ({ fix: null, lastSentAt: null, pending: loadQueue().length, error: '', wakeLock: false }))
   const latest = useRef<GeolocationPosition | null>(null)
-  const lastSent = useRef(0)
+  const queue = useRef<QueuedPoint[]>(loadQueue())
+  const lastQueued = useRef(0)
   const inflight = useRef(false)
   const battery = useRef<number | null>(null)
 
@@ -43,6 +84,32 @@ function useTracker(active: boolean): TrackerState {
     }).catch(() => {})
   }, [])
 
+  const flush = useCallback(async () => {
+    if (inflight.current || queue.current.length === 0) return
+    inflight.current = true
+    try {
+      while (queue.current.length > 0) {
+        const batch = queue.current.slice(0, BATCH)
+        await api('/me/positions', { body: { positions: batch } })
+        queue.current = queue.current.slice(batch.length)
+        saveQueue(queue.current)
+        setState((s) => ({ ...s, lastSentAt: Date.now(), pending: queue.current.length, error: '' }))
+      }
+    } catch (e) {
+      setState((s) => ({ ...s, pending: queue.current.length, error: `Sense connexió amb el servidor (${(e as Error).message}). Les posicions es guarden i s'enviaran soles.` }))
+    } finally {
+      inflight.current = false
+    }
+  }, [])
+
+  // Si quedaven posicions d'abans (p. ex. s'ha tancat l'app sense cobertura), s'envien en obrir
+  useEffect(() => {
+    flush()
+    const onOnline = () => flush()
+    window.addEventListener('online', onOnline)
+    return () => window.removeEventListener('online', onOnline)
+  }, [flush])
+
   useEffect(() => {
     if (!active) return
     if (!('geolocation' in navigator)) {
@@ -53,46 +120,35 @@ function useTracker(active: boolean): TrackerState {
       setState((s) => ({ ...s, error: 'La ubicació només funciona amb HTTPS.' }))
     }
 
-    const send = async (pos: GeolocationPosition, heartbeat: boolean) => {
-      if (inflight.current) return
-      inflight.current = true
-      try {
-        const c = pos.coords
-        await api('/me/position', {
-          body: {
-            lat: c.latitude,
-            lon: c.longitude,
-            accuracy: c.accuracy,
-            speed: c.speed,
-            heading: c.heading,
-            altitude: c.altitude,
-            battery: battery.current,
-            timestamp: heartbeat ? Date.now() : pos.timestamp,
-          },
-        })
-        lastSent.current = Date.now()
-        setState((s) => ({ ...s, lastSentAt: lastSent.current, error: '' }))
-      } catch (e) {
-        setState((s) => ({ ...s, error: `No s'ha pogut enviar la posició: ${(e as Error).message}` }))
-      } finally {
-        inflight.current = false
-      }
+    const enqueue = (pos: GeolocationPosition, timestamp: number) => {
+      const c = pos.coords
+      queue.current.push({
+        lat: c.latitude, lon: c.longitude, accuracy: c.accuracy, speed: c.speed, heading: c.heading,
+        altitude: c.altitude, battery: battery.current, timestamp,
+      })
+      if (queue.current.length > QUEUE_MAX) queue.current = queue.current.slice(-QUEUE_MAX)
+      saveQueue(queue.current)
+      lastQueued.current = Date.now()
+      setState((s) => ({ ...s, pending: queue.current.length }))
+      flush()
     }
 
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
         latest.current = pos
         setState((s) => ({ ...s, fix: pos }))
-        if (Date.now() - lastSent.current >= SEND_EVERY_MS) send(pos, false)
+        if (Date.now() - lastQueued.current >= SEND_EVERY_MS) enqueue(pos, pos.timestamp)
       },
       (err) => setState((s) => ({ ...s, error: geoError(err) })),
       { enableHighAccuracy: true, maximumAge: 3000, timeout: 30000 },
     )
 
-    // Batec: si estàs aturat el GPS no notifica, però cal que la sala sàpiga que segueixes connectat
+    // Batec: si estàs aturat el GPS no notifica, però cal que la sala sàpiga que segueixes connectat.
+    // També reintenta l'enviament de la cua si hi ha posicions pendents.
     const hb = window.setInterval(() => {
       const p = latest.current
-      if (p && Date.now() - lastSent.current >= HEARTBEAT_MS) send(p, true)
+      if (p && Date.now() - lastQueued.current >= HEARTBEAT_MS) enqueue(p, Date.now())
+      else flush()
     }, 5000)
 
     // Manté la pantalla encesa
@@ -111,7 +167,7 @@ function useTracker(active: boolean): TrackerState {
     const onVis = () => {
       if (document.visibilityState === 'visible') {
         acquire()
-        if (latest.current) send(latest.current, true)
+        if (latest.current) enqueue(latest.current, Date.now())
       }
     }
     acquire()
@@ -124,7 +180,7 @@ function useTracker(active: boolean): TrackerState {
       lock?.release().catch(() => {})
       setState((s) => ({ ...s, wakeLock: false }))
     }
-  }, [active])
+  }, [active, flush])
 
   return state
 }
@@ -183,7 +239,7 @@ export default function Volunteer() {
 
   const acc = tracker.fix?.coords.accuracy
   const sentAgo = tracker.lastSentAt ? (now - tracker.lastSentAt) / 1000 : null
-  const healthy = onDuty && sentAgo !== null && sentAgo < 40 && !tracker.error
+  const healthy = onDuty && sentAgo !== null && sentAgo < 40 && tracker.pending <= 1 && !tracker.error
 
   return (
     <div className="vol">
@@ -236,7 +292,7 @@ export default function Volunteer() {
           <div className="gps-grid">
             <div><span className="muted small">Precisió</span><div>{acc != null ? `± ${Math.round(acc)} m` : '—'}</div></div>
             <div><span className="muted small">Últim enviament</span><div>{tracker.lastSentAt ? ago(new Date(tracker.lastSentAt).toISOString(), now) : '—'}</div></div>
-            <div><span className="muted small">Pantalla</span><div>{tracker.wakeLock ? 'Sempre encesa' : 'Normal'}</div></div>
+            <div><span className="muted small">Pendents</span><div className={tracker.pending > 1 ? 'warn-text' : ''}>{tracker.pending}</div></div>
           </div>
           {tracker.error && <div className="error">{tracker.error}</div>}
           <p className="hint">Mantén aquesta pantalla oberta. Si bloqueges el mòbil o canvies d'aplicació, és possible que s'aturi l'enviament.</p>
@@ -270,48 +326,13 @@ export default function Volunteer() {
           </button>
           {showSetup && (
             <div className="setup">
-              <p>Per a serveis llargs, instal·la una d'aquestes apps gratuïtes. Envia la ubicació encara que la pantalla estigui apagada.</p>
-              <h4>Traccar Client (recomanada)</h4>
-              <ol>
-                <li>Instal·la <b>Traccar Client</b> (App Store / Google Play).</li>
-                <li>URL del servidor: <CopyField value={me.tracker.traccar_url} /></li>
-                <li>Identificador del dispositiu: <CopyField value={me.tracker.token} /></li>
-                <li>Precisió: <b>Alta</b> · Interval: <b>10 s</b> · Distància: <b>10 m</b>.</li>
-                <li>Activa el servei a l'app. A iOS, dona permís d'ubicació «Sempre».</li>
-              </ol>
-              <h4>OwnTracks</h4>
-              <ol>
-                <li>Mode: <b>HTTP</b>.</li>
-                <li>URL: <CopyField value={me.tracker.owntracks_url} /></li>
-                <li>Mode de monitoratge: <b>Move</b>.</li>
-              </ol>
-              <p className="muted small">Aquest identificador és personal: no el comparteixis. Quan acabis el servei, atura també l'app externa.</p>
+              <p>Per a serveis llargs, instal·la una d'aquestes apps gratuïtes: envien la ubicació encara que la pantalla estigui apagada.</p>
+              <TrackerSetup token={me.tracker.token} username={me.user.username} fullName={me.user.full_name} />
             </div>
           )}
         </section>
       )}
       {pwdOpen && <ChangePasswordModal onClose={() => setPwdOpen(false)} />}
     </div>
-  )
-}
-
-function CopyField({ value }: { value: string }) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <span className="copy-field">
-      <code>{value}</code>
-      <button
-        type="button"
-        className="btn btn-small"
-        onClick={() => {
-          navigator.clipboard?.writeText(value).then(() => {
-            setCopied(true)
-            setTimeout(() => setCopied(false), 1500)
-          })
-        }}
-      >
-        {copied ? 'Copiat' : 'Copiar'}
-      </button>
-    </span>
   )
 }

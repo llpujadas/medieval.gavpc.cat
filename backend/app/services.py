@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import Request
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import settings
@@ -112,48 +113,54 @@ class InvalidPosition(ValueError):
     pass
 
 
-async def record_position(
-    db: AsyncSession,
-    user: User,
-    *,
-    lat: float,
-    lon: float,
-    source: str,
-    accuracy: float | None = None,
-    speed: float | None = None,
-    heading: float | None = None,
-    altitude: float | None = None,
-    battery: float | None = None,
-    recorded_at: datetime | None = None,
-) -> None:
+def _clean_point(p: dict, now: datetime) -> dict:
+    lat, lon = p["lat"], p["lon"]
     if not (-90 <= lat <= 90 and -180 <= lon <= 180) or (lat == 0 and lon == 0):
         raise InvalidPosition("Coordenades no vàlides")
-
-    now = utcnow()
-    ts = recorded_at or now
+    ts = p.get("recorded_at") or now
     if ts.tzinfo is None:
         ts = ts.replace(tzinfo=timezone.utc)
     if ts > now + timedelta(seconds=30):  # rellotge del dispositiu avançat
         ts = now
-    if speed is not None and speed < 0:
-        speed = None
-    if heading is not None and heading < 0:
-        heading = None
+    speed, heading = p.get("speed"), p.get("heading")
+    return {
+        "lat": lat, "lon": lon, "accuracy": p.get("accuracy"),
+        "speed": speed if speed is not None and speed >= 0 else None,
+        "heading": heading if heading is not None and heading >= 0 else None,
+        "altitude": p.get("altitude"), "battery": p.get("battery"), "recorded_at": ts,
+    }
 
-    db.add(
-        Position(
-            user_id=user.id, lat=lat, lon=lon, accuracy=accuracy, speed=speed, heading=heading,
-            altitude=altitude, battery=battery, source=source, recorded_at=ts, received_at=now,
-        )
-    )
 
+async def record_positions(db: AsyncSession, user: User, points: list[dict], *, source: str) -> int:
+    """Desa una o més posicions (idempotent: les repetides s'ignoren) i notifica la sala.
+
+    Les posicions endarrerides (p. ex. enviades després de recuperar cobertura) es desen
+    a l'historial però no substitueixen una "última posició" més recent.
+    Retorna el nombre de posicions vàlides.
+    """
+    now = utcnow()
+    clean: list[dict] = []
+    for p in points:
+        try:
+            clean.append(_clean_point(p, now))
+        except (InvalidPosition, KeyError, TypeError):
+            continue
+    if not clean:
+        raise InvalidPosition("Cap posició vàlida")
+
+    rows = [{**c, "user_id": user.id, "source": source, "received_at": now} for c in clean]
+    stmt = pg_insert(Position).values(rows).on_conflict_do_nothing(index_elements=["user_id", "recorded_at"])
+    await db.execute(stmt)
+
+    newest = max(clean, key=lambda c: c["recorded_at"])
     changed = False
-    if user.last_seen_at is None or ts >= user.last_seen_at:
-        user.last_lat, user.last_lon = lat, lon
-        user.last_accuracy, user.last_speed, user.last_heading = accuracy, speed, heading
-        user.last_altitude, user.last_source, user.last_seen_at = altitude, source, ts
-        if battery is not None:
-            user.last_battery = battery
+    if user.last_seen_at is None or newest["recorded_at"] >= user.last_seen_at:
+        user.last_lat, user.last_lon = newest["lat"], newest["lon"]
+        user.last_accuracy, user.last_speed = newest["accuracy"], newest["speed"]
+        user.last_heading, user.last_altitude = newest["heading"], newest["altitude"]
+        user.last_source, user.last_seen_at = source, newest["recorded_at"]
+        if newest["battery"] is not None:
+            user.last_battery = newest["battery"]
         changed = True
     if not user.on_duty:
         # Si arriben posicions és que la persona està en servei
@@ -163,4 +170,33 @@ async def record_position(
 
     await db.commit()
     if changed:
+        publish_user(user)
+    return len(clean)
+
+
+async def record_position(db: AsyncSession, user: User, *, source: str, **point) -> None:
+    await record_positions(db, user, [point], source=source)
+
+
+async def record_heartbeat(db: AsyncSession, user: User, *, at: datetime | None = None, battery: float | None = None, source: str) -> None:
+    """Batec sense coordenades (dispositiu viu però sense posició nova): manté la persona com a connectada."""
+    now = utcnow()
+    ts = at or now
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    ts = min(ts, now)
+    changed = False
+    if user.last_lat is not None and (user.last_seen_at is None or ts > user.last_seen_at):
+        user.last_seen_at = ts
+        user.last_source = source
+        changed = True
+    if battery is not None:
+        user.last_battery = battery
+        changed = True
+    if not user.on_duty:
+        user.on_duty = True
+        user.duty_changed_at = now
+        changed = True
+    if changed:
+        await db.commit()
         publish_user(user)

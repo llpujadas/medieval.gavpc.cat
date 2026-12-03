@@ -7,8 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
 from ..deps import get_current_user
 from ..models import Unit, User, utcnow
-from ..schemas import DutyIn, PositionIn
-from ..services import InvalidPosition, live_user, publish_user, record_position, tracker_info, unit_dict
+from ..schemas import DutyIn, PositionBatchIn, PositionIn
+from ..services import InvalidPosition, live_user, publish_user, record_position, record_positions, tracker_info, unit_dict
 
 router = APIRouter(prefix="/me", tags=["me"])
 
@@ -51,3 +51,22 @@ async def post_position(data: PositionIn, user: User = Depends(get_current_user)
         )
     except InvalidPosition as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))
+
+
+@router.post("/positions")
+async def post_positions(data: PositionBatchIn, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Lot de posicions (cua local del mòbil quan no hi havia cobertura). Idempotent."""
+    points = [
+        {
+            "lat": p.lat, "lon": p.lon, "accuracy": p.accuracy, "speed": p.speed, "heading": p.heading,
+            "altitude": p.altitude, "battery": p.battery,
+            "recorded_at": datetime.fromtimestamp(p.timestamp / 1000, tz=timezone.utc) if p.timestamp else None,
+        }
+        for p in data.positions
+    ]
+    try:
+        accepted = await record_positions(db, user, points, source="web")
+    except InvalidPosition:
+        accepted = 0
+    # Sempre 200 perquè el mòbil buidi la cua (les posicions invàlides no es poden reintentar)
+    return {"received": len(points), "accepted": accepted}

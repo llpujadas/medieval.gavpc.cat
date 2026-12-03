@@ -113,13 +113,16 @@ export function useLive(onAuthError?: () => void) {
 
     connect()
 
+    let ticks = 0
     pingTimer = window.setInterval(() => {
       if (!ws || ws.readyState !== WebSocket.OPEN) return
       if (Date.now() - lastMessage > 45000) {
         ws.close() // connexió morta: força reconnexió
         return
       }
-      ws.send('ping')
+      ticks++
+      // Cada 60 s, estat complet (corregeix qualsevol actualització perduda)
+      ws.send(ticks % 4 === 0 ? 'resync' : 'ping')
     }, 15000)
 
     const onOnline = () => {
@@ -127,15 +130,25 @@ export function useLive(onAuthError?: () => void) {
         window.clearTimeout(reconnectTimer)
         retry = 0
         connect()
-      }
+      } else if (ws.readyState === WebSocket.OPEN) ws.send('resync')
+    }
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      // En tornar a la pestanya (o despertar l'ordinador) comprova la connexió i resincronitza
+      if (!ws || Date.now() - lastMessage > 30000) {
+        ws?.close()
+        if (!ws) onOnline()
+      } else if (ws.readyState === WebSocket.OPEN) ws.send('resync')
     }
     window.addEventListener('online', onOnline)
+    document.addEventListener('visibilitychange', onVisible)
 
     return () => {
       closed = true
       window.clearTimeout(reconnectTimer)
       window.clearInterval(pingTimer)
       window.removeEventListener('online', onOnline)
+      document.removeEventListener('visibilitychange', onVisible)
       ws?.close()
     }
   }, [])
