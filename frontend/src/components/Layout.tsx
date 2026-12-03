@@ -1,14 +1,14 @@
 import { useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { api } from '../api'
-import { useAppName } from '../appName'
+import { useBranding } from '../appName'
 import { useAuth } from '../auth'
 import { ROLES } from '../constants'
 import { Modal } from './Modal'
 
 export function Layout({ children, right }: { children: ReactNode; right?: ReactNode }) {
   const { user, logout, isAdmin } = useAuth()
-  const appName = useAppName()
+  const { name: appName, subtitle } = useBranding()
   const [pwdOpen, setPwdOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -19,7 +19,7 @@ export function Layout({ children, right }: { children: ReactNode; right?: React
           <img src="/icon.svg" alt="" width={28} height={28} />
           <div>
             <div className="brand-title">{appName}</div>
-            <div className="brand-sub">Sala de Comandament</div>
+            {subtitle && <div className="brand-sub">{subtitle}</div>}
           </div>
         </div>
         <nav className="nav">

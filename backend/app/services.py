@@ -74,6 +74,7 @@ def publish_unit(u: Unit) -> None:
 def public_config() -> dict:
     return {
         "app_name": settings.app_name,
+        "app_subtitle": settings.app_subtitle,
         "map": {
             "lat": settings.map_default_lat,
             "lon": settings.map_default_lon,

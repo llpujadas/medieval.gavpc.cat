@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=("../.env", ".env"), extra="ignore")
 
     app_name: str = "Protecció Civil · Sala de Comandament"
+    # Text petit sota el nom (opcional; buit = no es mostra)
+    app_subtitle: str = ""
     environment: str = "production"
 
     secret_key: str

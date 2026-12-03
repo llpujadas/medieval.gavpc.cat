@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { useAppName } from '../appName'
+import { useBranding } from '../appName'
 import { useAuth } from '../auth'
 
 export default function Login() {
   const { user, login } = useAuth()
   const nav = useNavigate()
-  const appName = useAppName()
+  const { name: appName, subtitle } = useBranding()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -33,7 +33,7 @@ export default function Login() {
       <form className="login-card" onSubmit={submit}>
         <img src="/icon.svg" alt="" width={56} height={56} />
         <h1>{appName}</h1>
-        <p className="muted">Sala de Comandament · Seguiment d'efectius</p>
+        {subtitle && <p className="muted">{subtitle}</p>}
         <label>
           Usuari
           <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" required autoFocus />
