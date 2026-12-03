@@ -1,0 +1,48 @@
+import { useState } from 'react'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { useAuth } from '../auth'
+
+export default function Login() {
+  const { user, login } = useAuth()
+  const nav = useNavigate()
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  if (user) return <Navigate to="/" replace />
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    setBusy(true)
+    try {
+      const u = await login(username, password)
+      nav(u.role === 'volunteer' ? '/app' : '/sala', { replace: true })
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="login-page">
+      <form className="login-card" onSubmit={submit}>
+        <img src="/icon.svg" alt="" width={56} height={56} />
+        <h1>Protecció Civil</h1>
+        <p className="muted">Sala de Comandament · Seguiment d'efectius</p>
+        <label>
+          Usuari
+          <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" required autoFocus />
+        </label>
+        <label>
+          Contrasenya
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+        </label>
+        {error && <div className="error">{error}</div>}
+        <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Entrant…' : 'Entrar'}</button>
+      </form>
+    </div>
+  )
+}
