@@ -35,6 +35,13 @@ export default function Sala() {
   const [trailMinutes, setTrailMinutes] = usePersistentState('pc_trail_min', 30)
   const [error, setError] = useState('')
   const [qrFor, setQrFor] = useState<number | null>(null)
+  // Unitats amagades del mapa (0 = «Sense unitat»). Es recorda en aquest navegador.
+  const [hiddenUnits, setHiddenUnits] = usePersistentState<number[]>('pc_hidden_units', [])
+  const isHidden = (unitId: number | null) => hiddenUnits.includes(unitId ?? 0)
+  const toggleHidden = (unitId: number | null) => {
+    const k = unitId ?? 0
+    setHiddenUnits(hiddenUnits.includes(k) ? hiddenUnits.filter((x) => x !== k) : [...hiddenUnits, k])
+  }
 
   const cfg = live.config
   const stale = cfg?.stale_after_seconds ?? 90
@@ -206,6 +213,8 @@ export default function Sala() {
                 selectedId={selectedId}
                 separationLimit={cfg?.unit_separation_warning_m ?? 150}
                 onFocus={() => doFocus({ kind: 'unit', id: u.id })}
+                hidden={isHidden(u.id)}
+                onToggleHidden={() => toggleHidden(u.id)}
                 onSelect={selectPerson}
                 trailIds={trailIds}
                 onToggleTrail={toggleTrail}
@@ -214,12 +223,13 @@ export default function Sala() {
               />
             ))}
             {unassigned.length > 0 && (
-              <div className="unit-card unit-none">
+              <div className={`unit-card unit-none ${isHidden(null) ? 'unit-hidden' : ''}`}>
                 <div className="unit-head">
                   <div className="unit-title">
                     <span className="callsign">Sense unitat</span>
                     <span className="muted small">{unassigned.length} persones</span>
                   </div>
+                  <EyeToggle hidden={isHidden(null)} onClick={() => toggleHidden(null)} label="el personal sense unitat" />
                 </div>
                 <MemberList members={unassigned} now={now} selectedId={selectedId} onSelect={selectPerson} trailIds={trailIds} onToggleTrail={toggleTrail} onDuty={setDuty} />
               </div>
@@ -232,7 +242,7 @@ export default function Sala() {
             {panelOpen ? '‹' : '›'}
           </button>
           {cfg ? (
-            <MapView config={cfg} people={people} now={now} layer={layer} labels={labels} selectedId={selectedId} onSelect={selectPerson} focus={focus} trails={trails} trailIds={trailIds} onToggleTrail={toggleTrail} onDuty={setDuty} onShowQr={setQrFor} />
+            <MapView config={cfg} people={people.filter((p) => !isHidden(p.unit?.id ?? null))} now={now} layer={layer} labels={labels} selectedId={selectedId} onSelect={selectPerson} focus={focus} trails={trails} trailIds={trailIds} onToggleTrail={toggleTrail} onDuty={setDuty} onShowQr={setQrFor} />
           ) : (
             <div className="map map-loading">Connectant amb el servidor…</div>
           )}
@@ -246,6 +256,15 @@ export default function Sala() {
             <label className="check check-chip">
               <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Etiquetes
             </label>
+            {hiddenUnits.length > 0 ? (
+              <button className="btn btn-small btn-warn" onClick={() => setHiddenUnits([])} title="Torna a mostrar totes les unitats al mapa">
+                Mostrar totes ({hiddenUnits.length} amagades)
+              </button>
+            ) : (
+              <button className="btn btn-small" onClick={() => setHiddenUnits([0, ...units.map((u) => u.id)])} title="Amaga totes les unitats; després activa amb 👁 només les que vulguis veure">
+                Amagar totes
+              </button>
+            )}
             {trailIds.length > 0 && (
               <>
                 <select value={trailMinutes} onChange={(e) => setTrailMinutes(Number(e.target.value))} aria-label="Durada del recorregut">
@@ -281,6 +300,18 @@ function Kpi({ value, label, tone }: { value: number; label: string; tone?: 'ok'
   )
 }
 
+function EyeToggle({ hidden, onClick, label }: { hidden: boolean; onClick: () => void; label: string }) {
+  return (
+    <button className={`eye-btn ${hidden ? 'eye-off' : ''}`} onClick={onClick} title={hidden ? `Mostrar ${label} al mapa` : `Amagar ${label} del mapa`} aria-pressed={!hidden}>
+      {hidden ? (
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" /><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" /><path d="M1 1l22 22" /></svg>
+      ) : (
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+      )}
+    </button>
+  )
+}
+
 function UnitCard(props: {
   unit: Unit
   members: MapPerson[]
@@ -288,6 +319,8 @@ function UnitCard(props: {
   selectedId: number | null
   separationLimit: number
   onFocus: () => void
+  hidden: boolean
+  onToggleHidden: () => void
   onSelect: (id: number) => void
   trailIds: number[]
   onToggleTrail: (id: number) => void
@@ -303,7 +336,7 @@ function UnitCard(props: {
   const lost = members.some((p) => p.user.on_duty && (p.signal === 'offline' || p.signal === 'stale'))
 
   return (
-    <div className={`unit-card ${unit.status === 'intervenint' ? 'unit-alert' : ''}`} style={{ ['--c' as string]: unit.color }}>
+    <div className={`unit-card ${unit.status === 'intervenint' ? 'unit-alert' : ''} ${props.hidden ? 'unit-hidden' : ''}`} style={{ ['--c' as string]: unit.color }}>
       <div className="unit-head">
         <button className="unit-title" onClick={props.onFocus} title="Centrar al mapa">
           <span className="callsign">{unit.callsign}</span>
@@ -320,6 +353,7 @@ function UnitCard(props: {
             <option key={s} value={s}>{STATUS[s].label}</option>
           ))}
         </select>
+        <EyeToggle hidden={props.hidden} onClick={props.onToggleHidden} label={unit.callsign} />
       </div>
       <div className="unit-meta">
         <span>{KINDS[unit.kind]}</span>

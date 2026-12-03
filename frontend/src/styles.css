@@ -132,6 +132,12 @@ input[type=color] { width: 36px; height: 30px; border: 1px solid var(--line); bo
 .unit-card { background: var(--card); border-radius: var(--radius); border-left: 4px solid var(--c, #64748b); overflow: hidden; }
 .unit-card.unit-alert { box-shadow: 0 0 0 1px rgba(239, 68, 68, .55); }
 .unit-none { --c: #64748b; }
+.unit-hidden { border-left-style: dashed; }
+.unit-hidden .unit-title, .unit-hidden .members, .unit-hidden .status-select { opacity: .5; }
+.eye-btn { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); cursor: pointer; }
+.eye-btn:hover { border-color: #3b4d72; background: var(--card2); }
+.eye-btn.eye-off { color: var(--muted); border-style: dashed; }
+.btn-warn { border-color: rgba(245, 158, 11, .6) !important; color: #fcd34d !important; }
 .unit-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 4px; }
 .unit-title { display: flex; align-items: baseline; gap: 8px; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; min-width: 0; flex: 1; }
 .unit-title .callsign { color: var(--c); }
