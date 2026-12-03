@@ -98,7 +98,9 @@ Envia la posició cada ~5 s i un batec cada 15 s, i manté la pantalla encesa. *
 ### Opció C: OwnTracks
 Mode HTTP, URL `https://<domini>/api/ingest/owntracks?token=<token>`.
 
-Quan arriba una posició des d'una app externa, la persona passa automàticament a «en servei». Si passa `AUTO_OFF_DUTY_HOURS` hores sense enviar res, passa a «fora de servei».
+Quan arriba una posició des d'una app externa, la persona passa automàticament a «en servei». Si passa `AUTO_OFF_DUTY_MINUTES` minuts sense enviar res, passa a «fora de servei».
+
+Des de la sala, el botó ✕ de cada persona (o «Treure del servei» al globus del mapa) la retira a l'instant. A partir d'aquí, les posicions que encara enviï el seu mòbil s'ignoren i no es desen fins que algú la torni a activar (↺) o fins que ella premi «Iniciar servei» a la web mòbil. Per veure-la i reactivar-la, marca «Mostrar personal fora de servei».
 
 ## Desenvolupament local
 

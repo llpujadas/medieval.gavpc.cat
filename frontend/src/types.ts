@@ -24,6 +24,7 @@ export interface LiveUser {
   unit_id: number | null
   is_unit_leader: boolean
   on_duty: boolean
+  duty_hold: boolean
   duty_changed_at: string | null
   last: LastPosition | null
 }

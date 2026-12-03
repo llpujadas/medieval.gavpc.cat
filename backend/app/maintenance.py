@@ -43,8 +43,8 @@ async def run_maintenance_once() -> None:
             if res.rowcount:
                 log.info("Eliminades %s posicions antigues", res.rowcount)
         # 2) Fora de servei automàtic dels qui fa hores que no envien res
-        if settings.auto_off_duty_hours > 0:
-            limit = now - timedelta(hours=settings.auto_off_duty_hours)
+        if settings.auto_off_duty_after_minutes > 0:
+            limit = now - timedelta(minutes=settings.auto_off_duty_after_minutes)
             stale = (
                 await db.scalars(
                     select(User).where(
@@ -71,4 +71,4 @@ async def maintenance_loop() -> None:
             raise
         except Exception:
             log.exception("Error en el manteniment periòdic")
-        await asyncio.sleep(600)
+        await asyncio.sleep(60)

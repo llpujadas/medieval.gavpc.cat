@@ -33,8 +33,9 @@ async def my_info(request: Request, user: User = Depends(get_current_user), db: 
 
 @router.post("/duty")
 async def set_duty(data: DutyIn, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    if user.on_duty != data.on_duty:
+    if user.on_duty != data.on_duty or user.duty_hold:
         user.on_duty = data.on_duty
+        user.duty_hold = False
         user.duty_changed_at = utcnow()
         await db.commit()
         publish_user(user)

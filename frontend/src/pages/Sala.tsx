@@ -112,6 +112,20 @@ export default function Sala() {
     }
   }, [trailKey, trailMinutes]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const setDuty = useCallback(async (u: LiveUser, onDuty: boolean) => {
+    if (!onDuty && !confirm(`Treure ${u.full_name} del servei?\n\nDeixarà d'aparèixer al mapa i s'ignoraran les posicions del seu mòbil fins que el tornis a activar.`)) return
+    setError('')
+    try {
+      await api(`/users/${u.id}/duty`, { body: { on_duty: onDuty } })
+      if (!onDuty) {
+        setTrailIds((ids) => ids.filter((x) => x !== u.id))
+        setSelectedId((s) => (s === u.id ? null : s))
+      }
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }, [])
+
   const toggleTrail = useCallback((id: number) => {
     setTrailIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
   }, [])
@@ -193,6 +207,7 @@ export default function Sala() {
                 onSelect={selectPerson}
                 trailIds={trailIds}
                 onToggleTrail={toggleTrail}
+                onDuty={setDuty}
                 onStatus={(s) => setUnitStatus(u, s)}
               />
             ))}
@@ -204,7 +219,7 @@ export default function Sala() {
                     <span className="muted small">{unassigned.length} persones</span>
                   </div>
                 </div>
-                <MemberList members={unassigned} now={now} selectedId={selectedId} onSelect={selectPerson} trailIds={trailIds} onToggleTrail={toggleTrail} />
+                <MemberList members={unassigned} now={now} selectedId={selectedId} onSelect={selectPerson} trailIds={trailIds} onToggleTrail={toggleTrail} onDuty={setDuty} />
               </div>
             )}
           </div>
@@ -215,7 +230,7 @@ export default function Sala() {
             {panelOpen ? '‹' : '›'}
           </button>
           {cfg ? (
-            <MapView config={cfg} people={people} now={now} layer={layer} labels={labels} selectedId={selectedId} onSelect={selectPerson} focus={focus} trails={trails} trailIds={trailIds} onToggleTrail={toggleTrail} />
+            <MapView config={cfg} people={people} now={now} layer={layer} labels={labels} selectedId={selectedId} onSelect={selectPerson} focus={focus} trails={trails} trailIds={trailIds} onToggleTrail={toggleTrail} onDuty={setDuty} />
           ) : (
             <div className="map map-loading">Connectant amb el servidor…</div>
           )}
@@ -273,6 +288,7 @@ function UnitCard(props: {
   onSelect: (id: number) => void
   trailIds: number[]
   onToggleTrail: (id: number) => void
+  onDuty: (u: LiveUser, onDuty: boolean) => void
   onStatus: (s: UnitStatus) => void
 }) {
   const { unit, members, now, separationLimit } = props
@@ -312,13 +328,13 @@ function UnitCard(props: {
       {members.length === 0 ? (
         <div className="muted small pad">Sense membres en servei</div>
       ) : (
-        <MemberList members={members} now={now} selectedId={props.selectedId} onSelect={props.onSelect} trailIds={props.trailIds} onToggleTrail={props.onToggleTrail} />
+        <MemberList members={members} now={now} selectedId={props.selectedId} onSelect={props.onSelect} trailIds={props.trailIds} onToggleTrail={props.onToggleTrail} onDuty={props.onDuty} />
       )}
     </div>
   )
 }
 
-function MemberList({ members, now, selectedId, onSelect, trailIds, onToggleTrail }: { members: MapPerson[]; now: number; selectedId: number | null; onSelect: (id: number) => void; trailIds: number[]; onToggleTrail: (id: number) => void }) {
+function MemberList({ members, now, selectedId, onSelect, trailIds, onToggleTrail, onDuty }: { members: MapPerson[]; now: number; selectedId: number | null; onSelect: (id: number) => void; trailIds: number[]; onToggleTrail: (id: number) => void; onDuty: (u: LiveUser, onDuty: boolean) => void }) {
   return (
     <ul className="members">
       {members.map((p) => (
@@ -335,7 +351,7 @@ function MemberList({ members, now, selectedId, onSelect, trailIds, onToggleTrai
               {p.user.is_unit_leader && <span className="tag">Cap</span>}
             </span>
             <span className="member-meta">
-              {!p.user.on_duty ? 'fora de servei' : ago(p.user.last?.at, now)}
+              {!p.user.on_duty ? (p.user.duty_hold ? 'retirat per sala' : 'fora de servei') : ago(p.user.last?.at, now)}
               {p.user.last?.battery != null && (
                 <span className={`batt ${p.user.last.battery < 20 ? 'batt-low' : ''}`}>{Math.round(p.user.last.battery)}%</span>
               )}
@@ -345,6 +361,11 @@ function MemberList({ members, now, selectedId, onSelect, trailIds, onToggleTrai
             <input type="checkbox" checked={trailIds.includes(p.user.id)} onChange={() => onToggleTrail(p.user.id)} />
             Recorregut
           </label>
+          {p.user.on_duty ? (
+            <button className="duty-x" title="Treure del servei (deixa d'aparèixer al mapa)" onClick={() => onDuty(p.user, false)}>✕</button>
+          ) : (
+            <button className="duty-x duty-on-btn" title="Tornar a posar en servei" onClick={() => onDuty(p.user, true)}>↺</button>
+          )}
         </li>
       ))}
     </ul>

@@ -6,7 +6,7 @@ from ..db import get_db
 from ..deps import require_admin, require_staff
 from ..models import Unit, User, utcnow
 from ..realtime import hub
-from ..schemas import UserCreate, UserUpdate
+from ..schemas import DutyIn, UserCreate, UserUpdate
 from ..security import hash_password, new_tracker_token
 from ..services import admin_user, live_user, publish_user
 
@@ -95,6 +95,7 @@ async def update_user(user_id: int, data: UserUpdate, admin: User = Depends(requ
             user.on_duty = False
     if fields.get("on_duty") is not None and fields["on_duty"] != user.on_duty:
         user.on_duty = fields["on_duty"]
+        user.duty_hold = not fields["on_duty"]
         user.duty_changed_at = utcnow()
 
     await db.commit()
@@ -103,6 +104,22 @@ async def update_user(user_id: int, data: UserUpdate, admin: User = Depends(requ
     else:
         hub.publish({"type": "user_deleted", "id": user.id})
     return admin_user(user)
+
+
+@router.post("/{user_id}/duty")
+async def set_user_duty(user_id: int, data: DutyIn, _: User = Depends(require_staff), db: AsyncSession = Depends(get_db)):
+    """Treure o tornar al servei des de la sala.
+
+    En treure'l, les posicions que encara enviï el seu mòbil s'ignoren fins que es reactivi
+    (des de la sala o prement «Iniciar servei» a la web mòbil).
+    """
+    user = await _get_user(db, user_id)
+    user.on_duty = data.on_duty
+    user.duty_hold = not data.on_duty
+    user.duty_changed_at = utcnow()
+    await db.commit()
+    publish_user(user)
+    return live_user(user)
 
 
 @router.post("/{user_id}/regenerate-tracker-token")

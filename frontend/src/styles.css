@@ -153,6 +153,10 @@ input[type=color] { width: 36px; height: 30px; border: 1px solid var(--line); bo
 .trail-toggle.on { color: #7dd3fc; }
 .trail-toggle input { accent-color: #38bdf8; width: 13px; height: 13px; margin: 0; }
 .pop-trail { margin-top: 8px; }
+.pop-duty { margin-top: 8px; width: 100%; }
+.duty-x { flex: none; width: 24px; height: 24px; border-radius: 6px; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 12px; }
+.duty-x:hover { background: rgba(239, 68, 68, .18); color: #fca5a5; }
+.duty-on-btn:hover { background: rgba(34, 197, 94, .18); color: #86efac; }
 .member-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .member-meta { font-size: 11.5px; color: var(--muted); display: flex; gap: 8px; align-items: center; font-variant-numeric: tabular-nums; }
 .batt { padding: 0 5px; border-radius: 4px; background: var(--card2); }

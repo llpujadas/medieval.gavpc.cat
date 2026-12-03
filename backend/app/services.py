@@ -38,6 +38,7 @@ def live_user(u: User) -> dict:
         "unit_id": u.unit_id,
         "is_unit_leader": u.is_unit_leader,
         "on_duty": u.on_duty,
+        "duty_hold": u.duty_hold,
         "duty_changed_at": iso(u.duty_changed_at),
         "last": last,
     }
@@ -138,6 +139,9 @@ async def record_positions(db: AsyncSession, user: User, points: list[dict], *, 
     a l'historial però no substitueixen una "última posició" més recent.
     Retorna el nombre de posicions vàlides.
     """
+    if user.duty_hold:
+        # Retirat del servei des de la sala: no es desa res (privacitat)
+        return 0
     now = utcnow()
     clean: list[dict] = []
     for p in points:
@@ -180,6 +184,8 @@ async def record_position(db: AsyncSession, user: User, *, source: str, **point)
 
 async def record_heartbeat(db: AsyncSession, user: User, *, at: datetime | None = None, battery: float | None = None, source: str) -> None:
     """Batec sense coordenades (dispositiu viu però sense posició nova): manté la persona com a connectada."""
+    if user.duty_hold:
+        return
     now = utcnow()
     ts = at or now
     if ts.tzinfo is None:

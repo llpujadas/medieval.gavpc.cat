@@ -53,6 +53,8 @@ class User(Base):
 
     on_duty: Mapped[bool] = mapped_column(Boolean, default=False)
     duty_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Retirat del servei des de la sala: s'ignoren les posicions fins que es reactivi
+    duty_hold: Mapped[bool] = mapped_column(Boolean, default=False)
 
     # Última posició coneguda (desnormalitzada per a lectures ràpides)
     last_lat: Mapped[float | None] = mapped_column(Float)
