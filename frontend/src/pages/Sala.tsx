@@ -4,6 +4,7 @@ import { useAuth } from '../auth'
 import { Layout } from '../components/Layout'
 import { BASE_LAYERS, MapView, type BaseLayerKey, type Focus, type MapPerson } from '../components/MapView'
 import { SignalDot } from '../components/StatusBadge'
+import { TrackerModal } from '../components/TrackerModal'
 import { KINDS, STATUS, STATUS_ORDER } from '../constants'
 import { useNow, usePersistentState } from '../hooks'
 import { useLive } from '../live/useLive'
@@ -33,6 +34,7 @@ export default function Sala() {
   const [trails, setTrails] = useState<Record<number, [number, number][]>>({})
   const [trailMinutes, setTrailMinutes] = usePersistentState('pc_trail_min', 30)
   const [error, setError] = useState('')
+  const [qrFor, setQrFor] = useState<number | null>(null)
 
   const cfg = live.config
   const stale = cfg?.stale_after_seconds ?? 90
@@ -230,7 +232,7 @@ export default function Sala() {
             {panelOpen ? '‹' : '›'}
           </button>
           {cfg ? (
-            <MapView config={cfg} people={people} now={now} layer={layer} labels={labels} selectedId={selectedId} onSelect={selectPerson} focus={focus} trails={trails} trailIds={trailIds} onToggleTrail={toggleTrail} onDuty={setDuty} />
+            <MapView config={cfg} people={people} now={now} layer={layer} labels={labels} selectedId={selectedId} onSelect={selectPerson} focus={focus} trails={trails} trailIds={trailIds} onToggleTrail={toggleTrail} onDuty={setDuty} onShowQr={setQrFor} />
           ) : (
             <div className="map map-loading">Connectant amb el servidor…</div>
           )}
@@ -260,6 +262,7 @@ export default function Sala() {
               <span key={s}><i style={{ background: STATUS[s].color }} />{STATUS[s].label}</span>
             ))}
           </div>
+          {qrFor != null && <TrackerModal userId={qrFor} onClose={() => setQrFor(null)} />}
           {live.conn === 'offline' && (
             <div className="conn-banner">⚠ Connexió perduda amb el servidor. Reconnectant… Les posicions mostrades poden no estar actualitzades.</div>
           )}

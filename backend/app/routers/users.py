@@ -106,6 +106,13 @@ async def update_user(user_id: int, data: UserUpdate, admin: User = Depends(requ
     return admin_user(user)
 
 
+@router.get("/{user_id}/tracker")
+async def get_tracker(user_id: int, _: User = Depends(require_staff), db: AsyncSession = Depends(get_db)):
+    """Dades per configurar el mòbil (QR de Traccar/OwnTracks). Accessible per a operadors de sala."""
+    user = await _get_user(db, user_id)
+    return {"id": user.id, "username": user.username, "full_name": user.full_name, "tracker_token": user.tracker_token}
+
+
 @router.post("/{user_id}/duty")
 async def set_user_duty(user_id: int, data: DutyIn, _: User = Depends(require_staff), db: AsyncSession = Depends(get_db)):
     """Treure o tornar al servei des de la sala.

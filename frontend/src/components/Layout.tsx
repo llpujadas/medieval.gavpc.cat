@@ -23,6 +23,7 @@ export function Layout({ children, right }: { children: ReactNode; right?: React
         <nav className="nav">
           <NavLink to="/sala">Mapa</NavLink>
           <NavLink to="/admin/unitats">Unitats</NavLink>
+          <NavLink to="/mobils">Mòbils</NavLink>
           {isAdmin && <NavLink to="/admin/usuaris">Usuaris</NavLink>}
         </nav>
         <div className="topbar-right">

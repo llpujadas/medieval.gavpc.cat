@@ -56,6 +56,7 @@ interface Props {
   trailIds: number[]
   onToggleTrail: (id: number) => void
   onDuty: (u: LiveUser, onDuty: boolean) => void
+  onShowQr: (id: number) => void
 }
 
 const NO_UNIT_COLOR = '#94a3b8'
@@ -81,7 +82,7 @@ function makeIcon(p: MapPerson, selected: boolean, labels: boolean): L.DivIcon {
   })
 }
 
-function PersonMarker({ p, selected, labels, now, onSelect, peers, trailOn, onToggleTrail, onDuty }: { p: MapPerson; selected: boolean; labels: boolean; now: number; onSelect: (id: number) => void; peers: MapPerson[]; trailOn: boolean; onToggleTrail: (id: number) => void; onDuty: (u: LiveUser, onDuty: boolean) => void }) {
+function PersonMarker({ p, selected, labels, now, onSelect, peers, trailOn, onToggleTrail, onDuty, onShowQr }: { p: MapPerson; selected: boolean; labels: boolean; now: number; onSelect: (id: number) => void; peers: MapPerson[]; trailOn: boolean; onToggleTrail: (id: number) => void; onDuty: (u: LiveUser, onDuty: boolean) => void; onShowQr: (id: number) => void }) {
   const last = p.user.last!
   const label = p.unit?.callsign ?? ''
   const icon = useMemo(
@@ -128,6 +129,7 @@ function PersonMarker({ p, selected, labels, now, onSelect, peers, trailOn, onTo
             <input type="checkbox" checked={trailOn} onChange={() => onToggleTrail(p.user.id)} /> Mostrar recorregut
           </label>
           {p.user.phone && <a className="btn btn-small btn-primary pop-call" href={`tel:${p.user.phone}`}>Trucar {p.user.phone}</a>}
+          <button className="btn btn-small pop-duty" onClick={() => onShowQr(p.user.id)}>QR de configuració del mòbil</button>
           {p.user.on_duty ? (
             <button className="btn btn-small btn-danger pop-duty" onClick={() => onDuty(p.user, false)}>Treure del servei</button>
           ) : (
@@ -188,7 +190,7 @@ function DeselectOnMapClick({ onSelect }: { onSelect: (id: number | null) => voi
   return null
 }
 
-export function MapView({ config, people, now, layer, labels, selectedId, onSelect, focus, trails, trailIds, onToggleTrail, onDuty }: Props) {
+export function MapView({ config, people, now, layer, labels, selectedId, onSelect, focus, trails, trailIds, onToggleTrail, onDuty, onShowQr }: Props) {
   const base = BASE_LAYERS[layer]
   const located = people.filter((p) => p.user.last)
 
@@ -256,6 +258,7 @@ export function MapView({ config, people, now, layer, labels, selectedId, onSele
           trailOn={trailIds.includes(p.user.id)}
           onToggleTrail={onToggleTrail}
           onDuty={onDuty}
+          onShowQr={onShowQr}
           peers={p.unit ? located.filter((q) => q.unit?.id === p.unit!.id && q.user.id !== p.user.id) : []}
         />
       ))}
