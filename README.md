@@ -53,8 +53,11 @@ En arrencar, el backend aplica **automàticament les migracions** (`alembic upgr
 
 > ⚠️ La geolocalització del navegador **només funciona amb HTTPS**. Caddy obté el certificat automàticament si el DNS apunta al servidor.
 
-### Si ja tens un proxy al servidor (Nginx, Traefik...)
-Posa `DOMAIN=:80` al `.env` i, a `docker-compose.yml`, canvia els ports de `web` per `"8080:80"`. Després redirigeix el teu proxy cap a `localhost:8080`. Ha de permetre WebSocket a `/api/ws`, amb les capçaleres `Upgrade` i `Connection`.
+### Mode per defecte: darrere del proxy del servidor (Nginx + certbot)
+Per defecte (`DOMAIN=:80`, `WEB_BIND=127.0.0.1:8082`), l'aplicació escolta només a `127.0.0.1:8082` i el proxy del servidor fa l'HTTPS. Tens la configuració d'Nginx a [`deploy/nginx-medieval.gavpc.cat.conf`](deploy/nginx-medieval.gavpc.cat.conf), amb el WebSocket `/api/ws` inclòs.
+
+### Servidor dedicat (sense cap altre proxy)
+Posa `DOMAIN=medieval.gavpc.cat` al `.env` i, a `docker-compose.yml`, publica els ports `"80:80"`, `"443:443"` i `"443:443/udp"` del servei `web`. Caddy obtindrà el certificat sol.
 
 ### Actualitzar
 ```bash

@@ -1,5 +1,9 @@
 {
-	# Correu per a Let's Encrypt (opcional): descomenta i posa'l
+	# Confia en el proxy del servidor (Nginx...) per obtenir la IP real del client
+	servers {
+		trusted_proxies static private_ranges
+	}
+	# Correu per a Let's Encrypt (només si Caddy fa l'HTTPS directament)
 	# email admin@exemple.cat
 }
 

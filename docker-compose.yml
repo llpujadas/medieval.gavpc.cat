@@ -35,11 +35,12 @@ services:
     build: ./frontend
     restart: unless-stopped
     environment:
-      DOMAIN: ${DOMAIN}
+      # ":80" = HTTP intern darrere del proxy del servidor (Nginx...).
+      # Per a un servidor dedicat, posa el domini aquí i publica els ports 80/443.
+      DOMAIN: ${DOMAIN:-:80}
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      # Només accessible des del mateix servidor; el proxy fa l'HTTPS
+      - "${WEB_BIND:-127.0.0.1:8082}:80"
     volumes:
       - caddy_data:/data
       - caddy_config:/config
