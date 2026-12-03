@@ -92,7 +92,7 @@ input[type=color] { width: 36px; height: 30px; border: 1px solid var(--line); bo
 .shell { display: grid; grid-template-rows: 56px 1fr; height: 100%; }
 .topbar { display: flex; align-items: center; gap: 24px; padding: 0 16px; background: var(--bg2); border-bottom: 1px solid var(--line); min-width: 0; }
 .brand { display: flex; align-items: center; gap: 10px; flex: none; }
-.brand-title { font-weight: 700; font-size: 15px; line-height: 1.1; }
+.brand-title { font-weight: 700; font-size: 15px; line-height: 1.1; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand-sub { font-size: 11px; color: var(--accent); font-weight: 600; text-transform: uppercase; letter-spacing: .08em; }
 .nav { display: flex; gap: 4px; overflow-x: auto; }
 .nav a { padding: 7px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font-weight: 500; white-space: nowrap; }

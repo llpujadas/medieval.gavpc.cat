@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
+import { useAppName } from '../appName'
 import { useAuth } from '../auth'
 
 export default function Login() {
   const { user, login } = useAuth()
   const nav = useNavigate()
+  const appName = useAppName()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -30,7 +32,7 @@ export default function Login() {
     <div className="login-page">
       <form className="login-card" onSubmit={submit}>
         <img src="/icon.svg" alt="" width={56} height={56} />
-        <h1>Protecció Civil</h1>
+        <h1>{appName}</h1>
         <p className="muted">Sala de Comandament · Seguiment d'efectius</p>
         <label>
           Usuari

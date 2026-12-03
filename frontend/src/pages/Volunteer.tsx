@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
+import { useAppName } from '../appName'
 import { useAuth } from '../auth'
 import { ChangePasswordModal } from '../components/Layout'
 import { TrackerSetup } from '../components/TrackerSetup'
@@ -188,6 +189,7 @@ function useTracker(active: boolean): TrackerState {
 export default function Volunteer() {
   const { user, logout, isStaff } = useAuth()
   const now = useNow(1000)
+  const appName = useAppName()
   const [me, setMe] = useState<MeInfo | null>(null)
   const [onDuty, setOnDuty] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -246,7 +248,7 @@ export default function Volunteer() {
       <header className="vol-head">
         <div>
           <div className="vol-name">{user?.full_name}</div>
-          <div className="muted small">Protecció Civil</div>
+          <div className="muted small">{appName}</div>
         </div>
         <div className="row">
           {isStaff && <Link className="btn btn-small" to="/sala">Sala</Link>}
