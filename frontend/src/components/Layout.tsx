@@ -6,12 +6,12 @@ import { useAuth } from '../auth'
 import { ROLES } from '../constants'
 import { useTheme } from '../theme'
 import { initials } from '../utils'
-import { Icon, Logo } from './Icon'
+import { BrandLogo, Icon } from './Icon'
 import { Modal } from './Modal'
 
 export function Layout({ children, right }: { children: ReactNode; right?: ReactNode }) {
   const { user, logout, isAdmin } = useAuth()
-  const { name: appName, subtitle } = useBranding()
+  const { name: appName, subtitle, logo } = useBranding()
   const [theme, toggleTheme] = useTheme()
   const [pwdOpen, setPwdOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -20,7 +20,7 @@ export function Layout({ children, right }: { children: ReactNode; right?: React
     <div className="shell">
       <header className="topbar">
         <div className="brand">
-          <Logo size={30} />
+          <BrandLogo src={logo} size={34} alt={appName} />
           <div className="brand-text">
             <div className="brand-title" title={appName}>{appName}</div>
             {subtitle && <div className="brand-sub">{subtitle}</div>}

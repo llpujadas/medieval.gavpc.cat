@@ -7,3 +7,6 @@ node_modules/
 frontend/dist/
 .DS_Store
 *.tsbuildinfo
+
+branding/*
+!branding/README.md

@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useBranding } from '../appName'
 import { useAuth } from '../auth'
-import { Logo } from '../components/Icon'
+import { BrandLogo } from '../components/Icon'
 
 export default function Login() {
   const { user, login } = useAuth()
   const nav = useNavigate()
-  const { name: appName, subtitle } = useBranding()
+  const { name: appName, subtitle, logo } = useBranding()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -32,7 +32,7 @@ export default function Login() {
   return (
     <div className="login-page">
       <form className="login-card" onSubmit={submit}>
-        <Logo size={56} />
+        <BrandLogo src={logo} size={72} alt={appName} />
         <h1>{appName}</h1>
         {subtitle && <p className="muted">{subtitle}</p>}
         <label>

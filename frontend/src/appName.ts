@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react'
 export interface Branding {
   name: string
   subtitle: string
+  logo: string
 }
 
-const DEFAULT: Branding = { name: 'Protecció Civil', subtitle: '' }
+const DEFAULT: Branding = { name: 'Protecció Civil', subtitle: '', logo: '' }
 let cached: Branding | null = null
 let pending: Promise<Branding> | null = null
 
@@ -14,9 +15,10 @@ function load(): Promise<Branding> {
   if (!pending) {
     pending = fetch('/api/config')
       .then((r) => (r.ok ? r.json() : null))
-      .then((c: { app_name?: string; app_subtitle?: string } | null) => {
-        cached = { name: c?.app_name?.trim() || DEFAULT.name, subtitle: c?.app_subtitle?.trim() || '' }
+      .then((c: { app_name?: string; app_subtitle?: string; app_logo?: string } | null) => {
+        cached = { name: c?.app_name?.trim() || DEFAULT.name, subtitle: c?.app_subtitle?.trim() || '', logo: c?.app_logo?.trim() || '' }
         document.title = cached.name
+        if (cached.logo) document.querySelector('link[rel="icon"]')?.setAttribute('href', cached.logo)
         return cached
       })
       .catch(() => {

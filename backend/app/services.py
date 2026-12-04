@@ -76,6 +76,7 @@ def public_config() -> dict:
     return {
         "app_name": settings.app_name,
         "app_subtitle": settings.app_subtitle,
+        "app_logo": settings.app_logo,
         "map": {
             "lat": settings.map_default_lat,
             "lon": settings.map_default_lon,

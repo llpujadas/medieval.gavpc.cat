@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     app_name: str = "Protecció Civil · Sala de Comandament"
     # Text petit sota el nom (opcional; buit = no es mostra)
     app_subtitle: str = ""
+    # Escut/logotip: ruta pública (p. ex. /branding/escut.png, fitxer dins la carpeta branding/) o URL https
+    app_logo: str = ""
     environment: str = "production"
 
     secret_key: str

@@ -44,6 +44,8 @@ services:
     volumes:
       - caddy_data:/data
       - caddy_config:/config
+      # Escut i imatges pròpies (APP_LOGO=/branding/<fitxer>)
+      - ./branding:/srv/branding:ro
     depends_on:
       - backend
 

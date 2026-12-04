@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 /** Joc d'icones de línia (estil Lucide), inline per no dependre de cap CDN. */
 const PATHS = {
   map: '<path d="M14.1 4.1 9.9 2 3.6 4.5A1 1 0 0 0 3 5.4v14.1a1 1 0 0 0 1.4.9L9.9 18l4.2 2.1 6.3-2.5a1 1 0 0 0 .6-.9V2.6a1 1 0 0 0-1.4-.9z"/><path d="M9.9 2v16"/><path d="M14.1 4.1v16"/>',
@@ -66,4 +68,11 @@ export function Logo({ size = 30 }: { size?: number }) {
       <path d="M32 11 54 49H10Z" fill="#1F3F95" />
     </svg>
   )
+}
+
+/** Escut configurat (APP_LOGO) o, si no n'hi ha o no carrega, el logotip genèric. */
+export function BrandLogo({ src, size = 30, alt = '' }: { src?: string; size?: number; alt?: string }) {
+  const [failed, setFailed] = useState(false)
+  if (!src || failed) return <Logo size={size} />
+  return <img className="brand-logo" src={src} alt={alt} height={size} style={{ maxHeight: size, maxWidth: size * 2.2 }} onError={() => setFailed(true)} />
 }
