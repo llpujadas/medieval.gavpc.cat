@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useBranding } from '../appName'
 import { useAuth } from '../auth'
+import { Logo } from '../components/Icon'
 
 export default function Login() {
   const { user, login } = useAuth()
@@ -31,7 +32,7 @@ export default function Login() {
   return (
     <div className="login-page">
       <form className="login-card" onSubmit={submit}>
-        <img src="/icon.svg" alt="" width={56} height={56} />
+        <Logo size={56} />
         <h1>{appName}</h1>
         {subtitle && <p className="muted">{subtitle}</p>}
         <label>

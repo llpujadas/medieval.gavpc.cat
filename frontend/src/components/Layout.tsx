@@ -4,11 +4,15 @@ import { api } from '../api'
 import { useBranding } from '../appName'
 import { useAuth } from '../auth'
 import { ROLES } from '../constants'
+import { useTheme } from '../theme'
+import { initials } from '../utils'
+import { Icon, Logo } from './Icon'
 import { Modal } from './Modal'
 
 export function Layout({ children, right }: { children: ReactNode; right?: ReactNode }) {
   const { user, logout, isAdmin } = useAuth()
   const { name: appName, subtitle } = useBranding()
+  const [theme, toggleTheme] = useTheme()
   const [pwdOpen, setPwdOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -16,29 +20,35 @@ export function Layout({ children, right }: { children: ReactNode; right?: React
     <div className="shell">
       <header className="topbar">
         <div className="brand">
-          <img src="/icon.svg" alt="" width={28} height={28} />
-          <div>
-            <div className="brand-title">{appName}</div>
+          <Logo size={30} />
+          <div className="brand-text">
+            <div className="brand-title" title={appName}>{appName}</div>
             {subtitle && <div className="brand-sub">{subtitle}</div>}
           </div>
         </div>
         <nav className="nav">
-          <NavLink to="/sala">Mapa</NavLink>
-          <NavLink to="/admin/unitats">Unitats</NavLink>
-          <NavLink to="/mobils">Mòbils</NavLink>
-          {isAdmin && <NavLink to="/admin/usuaris">Usuaris</NavLink>}
+          <NavLink to="/sala"><Icon name="map" /> <span>Mapa</span></NavLink>
+          <NavLink to="/admin/unitats"><Icon name="units" /> <span>Unitats</span></NavLink>
+          <NavLink to="/mobils"><Icon name="phone" /> <span>Mòbils</span></NavLink>
+          {isAdmin && <NavLink to="/admin/usuaris"><Icon name="users" /> <span>Usuaris</span></NavLink>}
         </nav>
         <div className="topbar-right">
           {right}
+          <button className="icon-btn" onClick={toggleTheme} title={theme === 'dark' ? 'Tema clar' : 'Tema fosc'} aria-label="Canviar tema">
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+          </button>
           <div className="user-menu">
-            <button className="user-btn" onClick={() => setMenuOpen((o) => !o)}>
-              <span className="user-name">{user?.full_name}</span>
-              <span className="user-role">{user ? ROLES[user.role] : ''}</span>
+            <button className="user-btn" onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen}>
+              <span className="avatar sm">{user ? initials(user.full_name) : ''}</span>
+              <span className="user-text">
+                <span className="user-name">{user?.full_name}</span>
+                <span className="user-role">{user ? ROLES[user.role] : ''}</span>
+              </span>
             </button>
             {menuOpen && (
               <div className="dropdown" onMouseLeave={() => setMenuOpen(false)}>
-                <button onClick={() => { setPwdOpen(true); setMenuOpen(false) }}>Canviar contrasenya</button>
-                <button onClick={logout}>Tancar sessió</button>
+                <button onClick={() => { setPwdOpen(true); setMenuOpen(false) }}><Icon name="key" /> Canviar contrasenya</button>
+                <button onClick={logout}><Icon name="logout" /> Tancar sessió</button>
               </div>
             )}
           </div>
