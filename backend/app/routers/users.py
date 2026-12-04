@@ -123,6 +123,7 @@ async def set_user_duty(user_id: int, data: DutyIn, _: User = Depends(require_st
     user = await _get_user(db, user_id)
     user.on_duty = data.on_duty
     user.duty_hold = not data.on_duty
+    user.held_contact_at = None
     user.duty_changed_at = utcnow()
     await db.commit()
     publish_user(user)

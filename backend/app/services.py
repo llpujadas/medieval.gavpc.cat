@@ -39,6 +39,7 @@ def live_user(u: User) -> dict:
         "is_unit_leader": u.is_unit_leader,
         "on_duty": u.on_duty,
         "duty_hold": u.duty_hold,
+        "held_contact_at": iso(u.held_contact_at),
         "duty_changed_at": iso(u.duty_changed_at),
         "last": last,
     }
@@ -115,6 +116,26 @@ class InvalidPosition(ValueError):
     pass
 
 
+async def _held_should_ignore(db: AsyncSession, user: User) -> bool:
+    """Retirat des de la sala: decideix si s'ignoren les dades que arriben.
+
+    - Si el mòbil continua enviant sense interrupció → s'ignoren (no es desen) i es marca el contacte.
+    - Si hi ha hagut un silenci de DUTY_HOLD_RESUME_MINUTES o més (s'havia aturat l'app) → es reactiva.
+    """
+    if not user.duty_hold:
+        return False
+    now = utcnow()
+    last = user.held_contact_at or user.duty_changed_at
+    if last is None or now - last >= timedelta(minutes=settings.duty_hold_resume_minutes):
+        user.duty_hold = False
+        user.held_contact_at = None
+        return False
+    user.held_contact_at = now
+    await db.commit()
+    publish_user(user)
+    return True
+
+
 def _clean_point(p: dict, now: datetime) -> dict:
     lat, lon = p["lat"], p["lon"]
     if not (-90 <= lat <= 90 and -180 <= lon <= 180) or (lat == 0 and lon == 0):
@@ -140,7 +161,7 @@ async def record_positions(db: AsyncSession, user: User, points: list[dict], *, 
     a l'historial però no substitueixen una "última posició" més recent.
     Retorna el nombre de posicions vàlides.
     """
-    if user.duty_hold:
+    if await _held_should_ignore(db, user):
         # Retirat del servei des de la sala: no es desa res (privacitat)
         return 0
     now = utcnow()
@@ -185,7 +206,7 @@ async def record_position(db: AsyncSession, user: User, *, source: str, **point)
 
 async def record_heartbeat(db: AsyncSession, user: User, *, at: datetime | None = None, battery: float | None = None, source: str) -> None:
     """Batec sense coordenades (dispositiu viu però sense posició nova): manté la persona com a connectada."""
-    if user.duty_hold:
+    if await _held_should_ignore(db, user):
         return
     now = utcnow()
     ts = at or now

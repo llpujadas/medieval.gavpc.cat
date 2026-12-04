@@ -55,6 +55,8 @@ class User(Base):
     duty_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Retirat del servei des de la sala: s'ignoren les posicions fins que es reactivi
     duty_hold: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Últim cop que el mòbil ha enviat alguna cosa mentre estava retirat (les dades no es desen)
+    held_contact_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     # Última posició coneguda (desnormalitzada per a lectures ràpides)
     last_lat: Mapped[float | None] = mapped_column(Float)

@@ -9,7 +9,7 @@ import { KINDS, STATUS, STATUS_ORDER } from '../constants'
 import { useNow, usePersistentState } from '../hooks'
 import { useLive } from '../live/useLive'
 import type { LiveUser, Signal, Unit, UnitStatus } from '../types'
-import { ago, fmtDistance, haversine, normalize, signalOf } from '../utils'
+import { ageSeconds, ago, fmtDistance, haversine, normalize, signalOf } from '../utils'
 
 const SIGNAL_TEXT: Record<Signal, string> = {
   ok: 'Senyal actiu',
@@ -199,9 +199,9 @@ export default function Sala() {
             {!live.loaded && <div className="empty">Carregant…</div>}
             {live.loaded && visibleUnits.length === 0 && unassigned.length === 0 && (
               <div className="empty">
-                No hi ha cap efectiu en servei.
+                Encara no s'ha rebut cap posició.
                 <br />
-                <small>Els voluntaris han d'obrir l'app mòbil i prémer «Iniciar servei».</small>
+                <small>Apareixeran automàticament quan els mòbils comencin a enviar (QR de Traccar a «Mòbils»). Si algú no surt, comprova que no estigui retirat: marca «Mostrar personal fora de servei».</small>
               </div>
             )}
             {visibleUnits.map((u) => (
@@ -388,7 +388,13 @@ function MemberList({ members, now, selectedId, onSelect, trailIds, onToggleTrai
               {p.user.is_unit_leader && <span className="tag">Cap</span>}
             </span>
             <span className="member-meta">
-              {!p.user.on_duty ? (p.user.duty_hold ? 'retirat per sala' : 'fora de servei') : ago(p.user.last?.at, now)}
+              {!p.user.on_duty
+                ? p.user.duty_hold
+                  ? (ageSeconds(p.user.held_contact_at, now) ?? Infinity) < 120
+                    ? <span className="warn-text" title="Està retirat però el seu mòbil continua enviant (les dades no es desen). Prem ↺ per reactivar-lo.">retirat · el mòbil encara envia</span>
+                    : 'retirat per sala'
+                  : 'fora de servei'
+                : ago(p.user.last?.at, now)}
               {p.user.last?.battery != null && (
                 <span className={`batt ${p.user.last.battery < 20 ? 'batt-low' : ''}`}>{Math.round(p.user.last.battery)}%</span>
               )}

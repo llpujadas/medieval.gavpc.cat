@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     auto_off_duty_hours: int = 8
     # Si es defineix, té prioritat sobre AUTO_OFF_DUTY_HOURS
     auto_off_duty_minutes: int | None = None
+    # Retirat des de la sala: si el mòbil deixa d'enviar aquests minuts i després torna a enviar
+    # (nou torn / l'endemà), es reactiva sol. Si no para d'enviar, continua retirat.
+    duty_hold_resume_minutes: int = 30
     stale_after_seconds: int = 90
     offline_after_seconds: int = 300
     unit_separation_warning_m: int = 150

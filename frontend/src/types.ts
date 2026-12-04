@@ -25,6 +25,7 @@ export interface LiveUser {
   is_unit_leader: boolean
   on_duty: boolean
   duty_hold: boolean
+  held_contact_at: string | null
   duty_changed_at: string | null
   last: LastPosition | null
 }

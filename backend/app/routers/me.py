@@ -36,6 +36,7 @@ async def set_duty(data: DutyIn, user: User = Depends(get_current_user), db: Asy
     if user.on_duty != data.on_duty or user.duty_hold:
         user.on_duty = data.on_duty
         user.duty_hold = False
+        user.held_contact_at = None
         user.duty_changed_at = utcnow()
         await db.commit()
         publish_user(user)
