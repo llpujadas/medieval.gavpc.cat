@@ -301,7 +301,10 @@ input[type=color] { width: 36px; height: 30px; border: 1px solid var(--line); bo
 .section-label { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .peer { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; font-size: 13px; }
 .coords { padding: 8px 14px; font-family: var(--mono); font-size: 11.5px; color: var(--muted); border-bottom: 1px solid var(--line); user-select: all; }
-.drawer-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 14px 14px; }
+.drawer-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 12px 14px 14px; }
+.drawer-actions .btn { min-width: 0; overflow: hidden; }
+.drawer-actions .btn > span { overflow: hidden; text-overflow: ellipsis; }
+.btn-check { font-weight: 900; margin-left: 2px; }
 
 /* Marcadors (llegibles sobre qualsevol capa) */
 .mk-wrap { background: none; border: 0; }

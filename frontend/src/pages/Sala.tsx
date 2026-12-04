@@ -587,7 +587,7 @@ function PersonDrawer({ p, now, peers, trailOn, onToggleTrail, onQr, onDuty, onF
 
       <div className="drawer-actions">
         <button className="btn" onClick={onFocus}><Icon name="crosshair" /> Centrar</button>
-        <button className={`btn ${trailOn ? 'btn-on' : ''}`} onClick={onToggleTrail} aria-pressed={trailOn}><Icon name="route" /> {trailOn ? 'Amagar recorregut' : 'Recorregut'}</button>
+        <button className={`btn ${trailOn ? 'btn-on' : ''}`} onClick={onToggleTrail} aria-pressed={trailOn} title={trailOn ? 'Amagar el recorregut del mapa' : 'Mostrar el recorregut al mapa'}><Icon name="route" /> <span>Recorregut</span>{trailOn && <span className="btn-check" aria-hidden="true">✓</span>}</button>
         <button className="btn" onClick={onQr}><Icon name="qr" /> QR del mòbil</button>
         {u.on_duty ? (
           <button className="btn btn-danger span2" onClick={() => onDuty(false)}><Icon name="x" /> Treure del servei</button>
