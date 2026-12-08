@@ -170,10 +170,10 @@ export default function Layers() {
                 </div>
                 <ColorPick value={l.color} onChange={(c) => update(l, { color: c })} />
                 <input className="layer-input" defaultValue={l.name} onBlur={(e) => e.target.value.trim() && e.target.value !== l.name && update(l, { name: e.target.value.trim() })} />
-                <label className="opacity" title="Opacitat de l'interior de les zones">
-                  <span className="muted small">Farciment</span>
-                  <input type="range" min={0} max={0.8} step={0.05} value={l.opacity} onChange={(e) => setLayers((ls) => ls.map((x) => (x.id === l.id ? { ...x, opacity: Number(e.target.value) } : x)))} onMouseUp={(e) => update(l, { opacity: Number((e.target as HTMLInputElement).value) })} onTouchEnd={(e) => update(l, { opacity: Number((e.target as HTMLInputElement).value) })} />
-                  <span className="small mono">{Math.round(l.opacity * 100)}%</span>
+                <label className="opacity" title="Transparència de l'interior de les zones (100% = només el contorn)">
+                  <span className="muted small">Transparència</span>
+                  <input type="range" min={0.2} max={1} step={0.05} value={1 - l.opacity} onChange={(e) => setLayers((ls) => ls.map((x) => (x.id === l.id ? { ...x, opacity: +(1 - Number(e.target.value)).toFixed(2) } : x)))} onMouseUp={(e) => update(l, { opacity: +(1 - Number((e.target as HTMLInputElement).value)).toFixed(2) })} onTouchEnd={(e) => update(l, { opacity: +(1 - Number((e.target as HTMLInputElement).value)).toFixed(2) })} />
+                  <span className="small mono">{Math.round((1 - l.opacity) * 100)}%</span>
                 </label>
                 <label className="check small" title="Si està marcat, les pantalles la mostren per defecte">
                   <input type="checkbox" checked={l.visible_by_default} onChange={(e) => update(l, { visible_by_default: e.target.checked })} /> Visible per defecte
