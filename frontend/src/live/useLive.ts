@@ -12,6 +12,8 @@ interface State {
   loaded: boolean
   /** diferència (ms) entre el rellotge del servidor i el local */
   clockOffset: number
+  /** s'incrementa quan canvien les capes de zones (per tornar-les a carregar) */
+  layersVersion: number
 }
 
 type Msg =
@@ -21,6 +23,7 @@ type Msg =
   | { type: 'unit'; unit: Unit }
   | { type: 'unit_deleted'; id: number }
   | { type: 'pong' }
+  | { type: 'layers' }
 
 type Action = Msg | { type: 'conn'; conn: ConnState }
 
@@ -50,6 +53,8 @@ function reducer(state: State, action: Action): State {
     }
     case 'unit':
       return { ...state, units: { ...state.units, [action.unit.id]: action.unit } }
+    case 'layers':
+      return { ...state, layersVersion: state.layersVersion + 1 }
     case 'unit_deleted': {
       const { [action.id]: _, ...rest } = state.units
       return { ...state, units: rest }
@@ -59,7 +64,7 @@ function reducer(state: State, action: Action): State {
   }
 }
 
-const initial: State = { units: {}, users: {}, config: null, conn: 'connecting', loaded: false, clockOffset: 0 }
+const initial: State = { units: {}, users: {}, config: null, conn: 'connecting', loaded: false, clockOffset: 0, layersVersion: 0 }
 
 /** Connexió WebSocket amb reconnexió automàtica i detecció de connexions mortes. */
 export function useLive(onAuthError?: () => void) {

@@ -64,3 +64,16 @@ export interface MeInfo {
 }
 
 export type Signal = 'ok' | 'stale' | 'offline' | 'none'
+
+export interface MapLayer {
+  id: number
+  name: string
+  color: string
+  opacity: number
+  feature_count: number
+  source_file: string | null
+  sort_order: number
+  visible_by_default: boolean
+  updated_at: string
+  geojson?: GeoJSON.FeatureCollection
+}

@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .maintenance import ensure_first_admin, maintenance_loop
-from .routers import auth, ingest, live, me, units, users, ws
+from .routers import auth, ingest, layers, live, me, units, users, ws
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -42,6 +42,6 @@ if settings.cors_origin_list:
     )
 
 api = APIRouter(prefix="/api")
-for r in (auth.router, users.router, units.router, live.router, me.router, ingest.router, ws.router):
+for r in (auth.router, users.router, units.router, layers.router, live.router, me.router, ingest.router, ws.router):
     api.include_router(r)
 app.include_router(api)

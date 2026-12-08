@@ -255,6 +255,21 @@ input[type=color] { width: 36px; height: 30px; border: 1px solid var(--line); bo
 :root[data-theme='dark'] .tool-on { color: #9dbbff; }
 .tool-warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
 .tool-select { padding-right: 4px; }
+.tool-count { font-size: 11px; font-weight: 800; padding: 0 6px; border-radius: 99px; background: var(--card-2); }
+.tool-pop-wrap { position: relative; }
+.tool-pop { position: absolute; right: 0; top: calc(100% + 6px); width: 290px; max-height: 60vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 10px; display: grid; gap: 4px; z-index: 1003; }
+.tool-pop-head { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.tool-pop-foot { display: flex; gap: 14px; padding: 8px 4px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
+.layer-row { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 9px; padding: 6px; border-radius: 7px; cursor: pointer; font-size: 13px; }
+.layer-row:hover { background: var(--card-2); }
+.layer-row input { accent-color: var(--primary); width: 15px; height: 15px; margin: 0; }
+.layer-swatch { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, .4); }
+.layer-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zone-tooltip { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-sm); padding: 6px 9px; font: 12.5px/1.35 var(--font); }
+.zone-tooltip::before { display: none; }
+.zone-tip { display: grid; gap: 2px; max-width: 260px; white-space: normal; }
+.zone-layer { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--c); }
+.zone-desc { color: var(--muted); font-size: 11.5px; }
 .tool-select select { width: auto !important; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 4px 4px !important; font-weight: 600; font-size: 12.5px; cursor: pointer; }
 .tool-select select option { background: var(--panel); color: var(--text); }
 
@@ -351,6 +366,21 @@ input[type=color] { width: 36px; height: 30px; border: 1px solid var(--line); bo
 .unit-admin .unit-notes { margin: 8px 0 0; }
 .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
 .card-foot { display: flex; gap: 6px; justify-content: flex-end; align-items: center; margin-top: auto; padding-top: 12px; }
+.dropzone { display: grid; gap: 6px; justify-items: center; text-align: center; padding: 28px 16px; border: 2px dashed var(--line-2); border-radius: var(--radius); background: var(--card); color: var(--text-2); cursor: pointer; transition: border-color .12s, background .12s; }
+.dropzone:hover, .dropzone.drag { border-color: var(--primary); background: var(--primary-soft); }
+.dropzone .icon { color: var(--primary); }
+.layer-table { display: grid; gap: 4px; }
+.layer-line { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 8px; flex-wrap: wrap; }
+.layer-line:hover { background: var(--card-2); }
+.layer-input { width: auto !important; flex: 1; min-width: 180px; font-weight: 600; }
+.order-btns { display: flex; flex-direction: column; }
+.order-btns .icon-btn.sm { width: 22px; height: 16px; }
+.rot90 { transform: rotate(90deg); }
+.opacity { display: flex !important; align-items: center; gap: 6px; }
+.opacity input[type=range] { width: 110px; accent-color: var(--primary); }
+.color-pick { position: relative; }
+.color-btn { width: 28px; height: 28px; border-radius: 7px; border: 2px solid var(--line-2); cursor: pointer; }
+.color-pop { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; display: grid; grid-template-columns: repeat(6, 26px); gap: 6px; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: var(--shadow); }
 .plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .plain li { display: flex; align-items: center; gap: 8px; }
 

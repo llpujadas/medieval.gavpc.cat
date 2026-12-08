@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
 import { Icon, type IconName } from '../components/Icon'
@@ -7,8 +8,9 @@ import { BASE_LAYERS, MapView, type BaseLayerKey, type Focus, type MapPerson } f
 import { TrackerModal } from '../components/TrackerModal'
 import { KINDS, SOURCES, STATUS, STATUS_ORDER } from '../constants'
 import { useNow, usePersistentState } from '../hooks'
+import { useLayers } from '../layers/useLayers'
 import { useLive } from '../live/useLive'
-import type { LiveUser, Signal, Unit, UnitStatus } from '../types'
+import type { LiveUser, MapLayer, Signal, Unit, UnitStatus } from '../types'
 import { ageSeconds, ago, fmtDistance, fmtTime, haversine, initials, normalize, signalOf } from '../utils'
 
 const SIGNAL_TEXT: Record<Signal, string> = {
@@ -47,6 +49,13 @@ export default function Sala() {
     const k = unitId ?? 0
     setHiddenUnits(hiddenUnits.includes(k) ? hiddenUnits.filter((x) => x !== k) : [...hiddenUnits, k])
   }
+
+  // Capes de zones: visibilitat per pantalla (si no s'ha tocat, la que ve per defecte de la capa)
+  const zoneLayers = useLayers(live.layersVersion)
+  const [layerVis, setLayerVis] = usePersistentState<Record<string, boolean>>('pc_layer_vis', {})
+  const isLayerOn = (l: MapLayer) => layerVis[l.id] ?? l.visible_by_default
+  const [layersOpen, setLayersOpen] = useState(false)
+  const visibleZoneLayers = zoneLayers.filter(isLayerOn)
 
   const cfg = live.config
   const stale = cfg?.stale_after_seconds ?? 90
@@ -303,6 +312,7 @@ export default function Sala() {
               focus={focus}
               trails={trails}
               trailIds={trailIds}
+              zoneLayers={visibleZoneLayers}
             />
           ) : (
             <div className="map map-loading">Connectant amb el servidor…</div>
@@ -340,6 +350,35 @@ export default function Sala() {
                 ))}
               </select>
             </label>
+            <div className="tool-pop-wrap">
+              <button className={`tool ${visibleZoneLayers.length ? 'tool-on' : ''}`} onClick={() => setLayersOpen((o) => !o)} aria-expanded={layersOpen} title="Capes de zones (KML)">
+                <Icon name="map" /> <span>Capes</span>
+                {zoneLayers.length > 0 && <span className="tool-keep tool-count">{visibleZoneLayers.length}/{zoneLayers.length}</span>}
+              </button>
+              {layersOpen && (
+                <div className="tool-pop" onMouseLeave={() => setLayersOpen(false)}>
+                  <div className="tool-pop-head">
+                    <strong>Capes de zones</strong>
+                    <Link to="/capes" className="link-btn small">Gestionar</Link>
+                  </div>
+                  {zoneLayers.length === 0 && <div className="muted small">Encara no hi ha capes. Importa un KML a «Capes».</div>}
+                  {zoneLayers.map((l) => (
+                    <label key={l.id} className="layer-row">
+                      <input type="checkbox" checked={isLayerOn(l)} onChange={(e) => setLayerVis({ ...layerVis, [l.id]: e.target.checked })} />
+                      <span className="layer-swatch" style={{ background: l.color }} />
+                      <span className="layer-name">{l.name}</span>
+                      <span className="muted small">{l.feature_count}</span>
+                    </label>
+                  ))}
+                  {zoneLayers.length > 1 && (
+                    <div className="tool-pop-foot">
+                      <button className="link-btn small" onClick={() => setLayerVis(Object.fromEntries(zoneLayers.map((l) => [l.id, true])))}>Mostrar totes</button>
+                      <button className="link-btn small" onClick={() => setLayerVis(Object.fromEntries(zoneLayers.map((l) => [l.id, false])))}>Amagar totes</button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
             <button className={`tool ${labels ? 'tool-on' : ''}`} onClick={() => setLabels(!labels)} aria-pressed={labels} title="Etiquetes dels marcadors">
               <Icon name="tag" /> <span>Etiquetes</span>
             </button>

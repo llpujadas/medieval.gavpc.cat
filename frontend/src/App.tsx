@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth'
 import AdminUnits from './pages/AdminUnits'
 import AdminUsers from './pages/AdminUsers'
+import Layers from './pages/Layers'
 import Login from './pages/Login'
 import Mobiles from './pages/Mobiles'
 import Sala from './pages/Sala'
@@ -29,6 +30,7 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/sala" element={<Guard staff><Sala /></Guard>} />
       <Route path="/admin/unitats" element={<Guard staff><AdminUnits /></Guard>} />
+      <Route path="/capes" element={<Guard staff><Layers /></Guard>} />
       <Route path="/mobils" element={<Guard staff><Mobiles /></Guard>} />
       <Route path="/admin/usuaris" element={<Guard admin><AdminUsers /></Guard>} />
       <Route path="/app" element={<Guard><Volunteer /></Guard>} />

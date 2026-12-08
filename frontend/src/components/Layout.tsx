@@ -29,6 +29,7 @@ export function Layout({ children, right }: { children: ReactNode; right?: React
         <nav className="nav">
           <NavLink to="/sala"><Icon name="map" /> <span>Mapa</span></NavLink>
           <NavLink to="/admin/unitats"><Icon name="units" /> <span>Unitats</span></NavLink>
+          <NavLink to="/capes"><Icon name="layers" /> <span>Capes</span></NavLink>
           <NavLink to="/mobils"><Icon name="phone" /> <span>Mòbils</span></NavLink>
           {isAdmin && <NavLink to="/admin/usuaris"><Icon name="users" /> <span>Usuaris</span></NavLink>}
         </nav>

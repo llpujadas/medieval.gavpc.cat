@@ -1,9 +1,9 @@
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useEffect, useMemo, useRef } from 'react'
-import { Circle, MapContainer, Marker, Polyline, TileLayer, useMap } from 'react-leaflet'
+import { Circle, GeoJSON, MapContainer, Marker, Pane, Polyline, TileLayer, useMap } from 'react-leaflet'
 import { STATUS } from '../constants'
-import type { AppConfig, LiveUser, Signal, Unit } from '../types'
+import type { AppConfig, LiveUser, MapLayer, Signal, Unit } from '../types'
 import { escapeHtml, haversine, initials } from '../utils'
 
 export const BASE_LAYERS = {
@@ -53,6 +53,7 @@ interface Props {
   focus: { target: Focus; nonce: number } | null
   trails: Record<number, [number, number][]>
   trailIds: number[]
+  zoneLayers: MapLayer[]
 }
 
 const NO_UNIT_COLOR = '#94a3b8'
@@ -145,7 +146,7 @@ function DeselectOnMapClick({ onSelect }: { onSelect: (id: number | null) => voi
   return null
 }
 
-export function MapView({ config, people, layer, labels, selectedId, onSelect, focus, trails, trailIds }: Props) {
+export function MapView({ config, people, layer, labels, selectedId, onSelect, focus, trails, trailIds, zoneLayers }: Props) {
   const base = BASE_LAYERS[layer]
   const located = people.filter((p) => p.user.last)
 
@@ -185,6 +186,13 @@ export function MapView({ config, people, layer, labels, selectedId, onSelect, f
       <DeselectOnMapClick onSelect={onSelect} />
       <FocusController focus={focus} people={people} config={config} />
 
+      {/* Capes de zones (per sota dels efectius) */}
+      <Pane name="zones" style={{ zIndex: 350 }}>
+        {zoneLayers.map((zl) =>
+          zl.geojson ? <ZoneLayer key={`${zl.id}-${zl.updated_at}`} layer={zl} /> : null,
+        )}
+      </Pane>
+
       {unitLinks.map((l) => (
         <Polyline key={l.key} positions={l.pts} pathOptions={{ color: l.far ? '#ef4444' : l.color, weight: l.far ? 3 : 2, dashArray: '6 6', opacity: 0.85 }} />
       ))}
@@ -218,4 +226,24 @@ function ZoomControl() {
     }
   }, [map])
   return null
+}
+
+function ZoneLayer({ layer }: { layer: MapLayer }) {
+  return (
+    <GeoJSON
+      data={layer.geojson!}
+      pane="zones"
+      style={() => ({ color: layer.color, weight: 2, opacity: 0.9, fillColor: layer.color, fillOpacity: layer.opacity })}
+      pointToLayer={(_f, latlng) =>
+        L.circleMarker(latlng, { pane: 'zones', radius: 6, color: '#fff', weight: 2, fillColor: layer.color, fillOpacity: 0.95 })
+      }
+      onEachFeature={(feature, lyr) => {
+        const name = (feature.properties as { name?: string } | null)?.name
+        const desc = (feature.properties as { description?: string } | null)?.description
+        const title = name ? escapeHtml(name) : ''
+        const text = desc ? `<div class="zone-desc">${escapeHtml(desc.replace(/<[^>]*>/g, ' ').slice(0, 300))}</div>` : ''
+        lyr.bindTooltip(`<div class="zone-tip"><span class="zone-layer" style="--c:${layer.color}">${escapeHtml(layer.name)}</span>${title ? `<b>${title}</b>` : ''}${text}</div>`, { sticky: true, className: 'zone-tooltip', direction: 'top', offset: [0, -6] })
+      }}
+    />
+  )
 }

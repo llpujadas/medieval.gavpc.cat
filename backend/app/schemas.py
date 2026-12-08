@@ -104,3 +104,21 @@ class PositionIn(BaseModel):
 
 class PositionBatchIn(BaseModel):
     positions: list[PositionIn] = Field(min_length=1, max_length=1000)
+
+
+class LayerCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    color: str = Field(default="#f58220", pattern=HEX_COLOR)
+    opacity: float = Field(default=0.25, ge=0, le=1)
+    geojson: dict
+    source_file: str | None = Field(default=None, max_length=255)
+    sort_order: int = 0
+    visible_by_default: bool = True
+
+
+class LayerUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    color: str | None = Field(default=None, pattern=HEX_COLOR)
+    opacity: float | None = Field(default=None, ge=0, le=1)
+    sort_order: int | None = None
+    visible_by_default: bool | None = None
