@@ -274,7 +274,7 @@ input[type=color] { width: 36px; height: 30px; border: 1px solid var(--line); bo
 .zone-popup a.leaflet-popup-close-button { color: var(--muted); }
 /* Sense el requadre de focus del navegador en clicar zones o marcadors */
 .leaflet-interactive:focus, .leaflet-container path:focus, .leaflet-marker-icon:focus { outline: none; }
-.zone-tip { display: grid; gap: 2px; min-width: 180px; max-width: 260px; white-space: normal; }
+.zone-tip { display: grid; gap: 2px; max-width: 260px; white-space: normal; font-size: 13px; }
 .zone-layer { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--c); }
 .zone-desc { color: var(--muted); font-size: 11.5px; }
 .tool-select select { width: auto !important; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 4px 4px !important; font-weight: 600; font-size: 12.5px; cursor: pointer; }

@@ -255,12 +255,9 @@ function ZoneLayer({ layer }: { layer: MapLayer }) {
         L.circleMarker(latlng, { pane: 'zones', radius: 6, color: '#fff', weight: 2, fillColor: layer.color, fillOpacity: 0.95 })
       }
       onEachFeature={(feature, lyr) => {
-        const name = (feature.properties as { name?: string } | null)?.name
-        const desc = (feature.properties as { description?: string } | null)?.description
-        const title = name ? escapeHtml(name) : ''
-        const text = desc ? `<div class="zone-desc">${escapeHtml(desc.replace(/<[^>]*>/g, ' ').slice(0, 300))}</div>` : ''
-        // Només en clicar (no en passar-hi el ratolí)
-        lyr.bindPopup(`<div class="zone-tip"><span class="zone-layer" style="--c:${layer.color}">${escapeHtml(layer.name)}</span>${title ? `<b>${title}</b>` : ''}${text}</div>`, { className: 'zone-popup', closeButton: true, autoPan: false, maxWidth: 280 })
+        // Només el nom de la zona, i només en clicar-la
+        const name = ((feature.properties as { name?: string } | null)?.name || '').trim() || layer.name
+        lyr.bindPopup(`<div class="zone-tip"><b>${escapeHtml(name)}</b></div>`, { className: 'zone-popup', closeButton: true, autoPan: false, maxWidth: 280 })
       }}
     />
   )
