@@ -35,7 +35,7 @@ export const BASE_LAYERS = {
 } as const
 export type BaseLayerKey = keyof typeof BASE_LAYERS
 
-export type Focus = { kind: 'all' } | { kind: 'unit'; id: number } | { kind: 'user'; id: number }
+export type Focus = { kind: 'all' } | { kind: 'unit'; id: number } | { kind: 'user'; id: number } | { kind: 'layer'; id: number }
 
 export interface MapPerson {
   user: LiveUser
@@ -99,22 +99,39 @@ function PersonMarker({ p, selected, labels, onSelect }: { p: MapPerson; selecte
   )
 }
 
-function FocusController({ focus, people, config }: { focus: Props['focus']; people: MapPerson[]; config: AppConfig }) {
+function FocusController({ focus, people, config, zoneLayers }: { focus: Props['focus']; people: MapPerson[]; config: AppConfig; zoneLayers: MapLayer[] }) {
   const map = useMap()
   const peopleRef = useRef(people)
   peopleRef.current = people
+  const zonesRef = useRef(zoneLayers)
+  zonesRef.current = zoneLayers
 
   useEffect(() => {
     if (!focus) return
     const ppl = peopleRef.current.filter((p) => p.user.last)
     const t = focus.target
+    const zoneBounds = (layers: MapLayer[]) => {
+      const b = L.latLngBounds([])
+      for (const l of layers) if (l.geojson) b.extend(L.geoJSON(l.geojson).getBounds())
+      return b
+    }
+    if (t.kind === 'layer') {
+      const b = zoneBounds(zonesRef.current.filter((l) => l.id === t.id))
+      if (b.isValid()) map.flyToBounds(b, { padding: [70, 70], maxZoom: 18, duration: 0.6 })
+      return
+    }
     let pts: [number, number][] = []
     if (t.kind === 'all') pts = ppl.filter((p) => p.signal !== 'offline').map((p) => [p.user.last!.lat, p.user.last!.lon])
     else if (t.kind === 'unit') pts = ppl.filter((p) => p.unit?.id === t.id).map((p) => [p.user.last!.lat, p.user.last!.lon])
     else pts = ppl.filter((p) => p.user.id === t.id).map((p) => [p.user.last!.lat, p.user.last!.lon])
 
     if (pts.length === 0) {
-      if (t.kind === 'all') map.flyTo([config.map.lat, config.map.lon], config.map.zoom, { duration: 0.6 })
+      if (t.kind === 'all') {
+        // Sense efectius: encaixa a les capes de zones visibles, o al centre per defecte
+        const b = zoneBounds(zonesRef.current)
+        if (b.isValid()) map.flyToBounds(b, { padding: [70, 70], maxZoom: 17, duration: 0.6 })
+        else map.flyTo([config.map.lat, config.map.lon], config.map.zoom, { duration: 0.6 })
+      }
       return
     }
     if (pts.length === 1) map.flyTo(pts[0]!, Math.max(map.getZoom(), 17), { duration: 0.6 })
@@ -184,7 +201,7 @@ export function MapView({ config, people, layer, labels, selectedId, onSelect, f
       <ZoomControl />
       <ResizeWatcher />
       <DeselectOnMapClick onSelect={onSelect} />
-      <FocusController focus={focus} people={people} config={config} />
+      <FocusController focus={focus} people={people} config={config} zoneLayers={zoneLayers} />
 
       {/* Capes de zones (per sota dels efectius) */}
       <Pane name="zones" style={{ zIndex: 350 }}>
@@ -242,7 +259,8 @@ function ZoneLayer({ layer }: { layer: MapLayer }) {
         const desc = (feature.properties as { description?: string } | null)?.description
         const title = name ? escapeHtml(name) : ''
         const text = desc ? `<div class="zone-desc">${escapeHtml(desc.replace(/<[^>]*>/g, ' ').slice(0, 300))}</div>` : ''
-        lyr.bindTooltip(`<div class="zone-tip"><span class="zone-layer" style="--c:${layer.color}">${escapeHtml(layer.name)}</span>${title ? `<b>${title}</b>` : ''}${text}</div>`, { sticky: true, className: 'zone-tooltip', direction: 'top', offset: [0, -6] })
+        // Només en clicar (no en passar-hi el ratolí)
+        lyr.bindPopup(`<div class="zone-tip"><span class="zone-layer" style="--c:${layer.color}">${escapeHtml(layer.name)}</span>${title ? `<b>${title}</b>` : ''}${text}</div>`, { className: 'zone-popup', closeButton: true, autoPan: false, maxWidth: 280 })
       }}
     />
   )

@@ -8,6 +8,47 @@ export interface ImportedLayer {
   geojson: GeoJSON.FeatureCollection
   count: number
   sourceFile: string
+  /** Color original del fitxer (estil KML), si n'hi ha */
+  color?: string
+}
+
+/** Com repartir el fitxer en capes */
+export type SplitMode = 'auto' | 'folders' | 'features' | 'single'
+
+/** En mode automàtic, si no hi ha carpetes, es separa per element fins a aquest màxim */
+const AUTO_MAX_FEATURES = 30
+
+/** Color de l'estil original (togeojson el deixa a les propietats «fill» / «stroke»). */
+function featureColor(f: GeoJSON.Feature): string | undefined {
+  const p = (f.properties || {}) as Record<string, unknown>
+  const c = (p.fill || p.stroke || p['marker-color']) as string | undefined
+  return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : undefined
+}
+
+/** Color més freqüent d'un conjunt d'elements. */
+function dominantColor(fc: GeoJSON.FeatureCollection): string | undefined {
+  const counts = new Map<string, number>()
+  for (const f of fc.features) {
+    const c = featureColor(f)
+    if (c) counts.set(c, (counts.get(c) || 0) + 1)
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
+}
+
+function withColor(l: ImportedLayer): ImportedLayer {
+  return { ...l, color: l.color ?? dominantColor(l.geojson) }
+}
+
+/** Una capa per cada element (zona, línia o punt), amb el seu nom i color. */
+function splitByFeature(layers: ImportedLayer[]): ImportedLayer[] {
+  const out: ImportedLayer[] = []
+  for (const l of layers) {
+    l.geojson.features.forEach((f, i) => {
+      const name = ((f.properties as { name?: string } | null)?.name || '').trim() || `${l.name} ${i + 1}`
+      out.push({ name, geojson: { type: 'FeatureCollection', features: [f] }, count: 1, sourceFile: l.sourceFile, color: featureColor(f) })
+    })
+  }
+  return out
 }
 
 const KML_NS = 'http://www.opengis.net/kml/2.2'
@@ -59,7 +100,8 @@ function kmlLayers(text: string, fileName: string, splitFolders: boolean): Impor
   return [{ name: docName || baseName(fileName), geojson: fc, count: fc.features.length, sourceFile: fileName }]
 }
 
-export async function readLayerFile(file: File, splitFolders: boolean): Promise<ImportedLayer[]> {
+export async function readLayerFile(file: File, mode: SplitMode): Promise<ImportedLayer[]> {
+  const splitFolders = mode === 'folders' || mode === 'auto'
   const name = file.name
   const ext = name.toLowerCase().split('.').pop()
   let layers: ImportedLayer[]
@@ -83,7 +125,9 @@ export async function readLayerFile(file: File, splitFolders: boolean): Promise<
     throw new Error(`Format no suportat (${ext}). Fes servir KML, KMZ, GeoJSON o GPX.`)
   }
 
-  const valid = layers.filter((l) => l.count > 0)
+  let valid = layers.filter((l) => l.count > 0)
   if (!valid.length) throw new Error(`${name}: no s'hi ha trobat cap zona, línia o punt`)
-  return valid
+  const total = valid.reduce((n, l) => n + l.count, 0)
+  if (mode === 'features' || (mode === 'auto' && valid.length === 1 && total > 1 && total <= AUTO_MAX_FEATURES)) valid = splitByFeature(valid)
+  return valid.map(withColor)
 }

@@ -3,7 +3,7 @@ import { api } from '../api'
 import { Icon } from '../components/Icon'
 import { Layout } from '../components/Layout'
 import { UNIT_COLORS } from '../constants'
-import { readLayerFile, type ImportedLayer } from '../layers/importer'
+import { readLayerFile, type ImportedLayer, type SplitMode } from '../layers/importer'
 import type { MapLayer } from '../types'
 
 const ACCEPT = '.kml,.kmz,.geojson,.json,.gpx'
@@ -17,7 +17,7 @@ interface Pending extends ImportedLayer {
 export default function Layers() {
   const [layers, setLayers] = useState<MapLayer[]>([])
   const [pending, setPending] = useState<Pending[]>([])
-  const [splitFolders, setSplitFolders] = useState(true)
+  const [mode, setMode] = useState<SplitMode>('auto')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [drag, setDrag] = useState(false)
@@ -39,8 +39,8 @@ export default function Layers() {
     let colorIdx = layers.length + pending.length
     for (const f of Array.from(files)) {
       try {
-        for (const l of await readLayerFile(f, splitFolders)) {
-          out.push({ ...l, key: `${f.name}-${out.length}-${Date.now()}`, color: UNIT_COLORS[colorIdx++ % UNIT_COLORS.length]!, include: true })
+        for (const l of await readLayerFile(f, mode)) {
+          out.push({ ...l, key: `${f.name}-${out.length}-${Date.now()}`, color: l.color || UNIT_COLORS[colorIdx++ % UNIT_COLORS.length]!, include: true })
         }
       } catch (e) {
         errors.push(`${f.name}: ${(e as Error).message}`)
@@ -127,10 +127,14 @@ export default function Layers() {
           <div className="muted small">KML · KMZ (Google My Maps / Earth) · GeoJSON · GPX</div>
           <input ref={inputRef} type="file" accept={ACCEPT} multiple hidden onChange={(e) => e.target.files && readFiles(e.target.files)} />
         </div>
-        <label className="check mt">
-          <input type="checkbox" checked={splitFolders} onChange={(e) => setSplitFolders(e.target.checked)} />
-          Si el KML té carpetes (capes de My Maps), crear una capa per a cada carpeta
-        </label>
+        <div className="import-mode mt" role="radiogroup" aria-label="Com importar">
+          <span className="muted small">Com vols importar els fitxers?</span>
+          <label className="check"><input type="radio" name="mode" checked={mode === 'auto'} onChange={() => setMode('auto')} /> Automàtic (recomanat): una capa per cada carpeta de My Maps; si no n'hi ha, una capa per cada zona</label>
+          <label className="check"><input type="radio" name="mode" checked={mode === 'folders'} onChange={() => setMode('folders')} /> Una capa per cada carpeta</label>
+          <label className="check"><input type="radio" name="mode" checked={mode === 'features'} onChange={() => setMode('features')} /> Una capa per cada zona, línia o punt</label>
+          <label className="check"><input type="radio" name="mode" checked={mode === 'single'} onChange={() => setMode('single')} /> Tot el fitxer en una sola capa</label>
+          <span className="muted small">Cada capa agafa el color original del fitxer (el pots canviar abans d'importar).</span>
+        </div>
 
         {error && <div className="error mt">{error}</div>}
 

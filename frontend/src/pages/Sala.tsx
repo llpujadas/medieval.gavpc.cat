@@ -366,7 +366,17 @@ export default function Sala() {
                     <label key={l.id} className="layer-row">
                       <input type="checkbox" checked={isLayerOn(l)} onChange={(e) => setLayerVis({ ...layerVis, [l.id]: e.target.checked })} />
                       <span className="layer-swatch" style={{ background: l.color }} />
-                      <span className="layer-name">{l.name}</span>
+                      <button
+                        className="layer-name layer-go"
+                        title="Anar a aquesta capa al mapa"
+                        onClick={(e) => {
+                          e.preventDefault()
+                          if (!isLayerOn(l)) setLayerVis({ ...layerVis, [l.id]: true })
+                          doFocus({ kind: 'layer', id: l.id })
+                        }}
+                      >
+                        {l.name}
+                      </button>
                       <span className="muted small">{l.feature_count}</span>
                     </label>
                   ))}
